@@ -42,6 +42,7 @@ test('사이트 제목 색상: 실제 DOM에서 원본 색상 배지와 확장 �
     const galleryCss = source.match(/#fboardlist td:nth-child\(3\) span\s*\{[^}]+\}/);
     assert.ok(galleryCss, '기존 갤러리 스타일을 찾을 수 없습니다.');
     const functions = [
+        'isBookMatchingEnabled', 'rememberMatchingState', 'rememberMatchingTitleState',
         'syncSiteTitleColorBadges', 'getListRenderTargets', 'getDetailRenderTargets',
         'getTitleTextContent', 'getChatingWikiListTitle', 'getPureLinkText', 'setManagedTitleStyle',
         'clearManagedTitleStyles', 'removeBadge', 'applyStyleToSingleLink', 'applyStyleToDetailElement'
@@ -53,6 +54,7 @@ test('사이트 제목 색상: 실제 DOM에서 원본 색상 배지와 확장 �
         ${uiSource}
         const testWindow = { location: { hostname: 'tcafe21.com' }, getComputedStyle: window.getComputedStyle.bind(window) };
         const api = (function(window) {
+            const currentStorageData = {};
             let siteTitleColorObserver = null;
             let matchedBook = null;
             const isExtensionContextValid = () => true;

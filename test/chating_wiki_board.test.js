@@ -45,6 +45,7 @@ test('채팅위키 게시판: 새 목록 구조와 기존 목록의 매칭 및 �
     assert.ok(configStart >= 0 && configEnd > configStart, '실제 사이트 설정을 찾을 수 없습니다.');
     const siteConfigs = source.slice(configStart, configEnd);
     const functions = [
+        'isBookMatchingEnabled', 'rememberMatchingState', 'rememberMatchingTitleState',
         'hasSiteTranslationEdition', 'getTitleTextContent', 'getChatingWikiListTitle', 'getPureLinkText',
         'normalizeTitleCorrectionKeyPart', 'getTitleCorrectionKey', 'normalizeStoredTitleCorrection',
         'getResolvedSiteTitle', 'getResolvedTitleMatchParts', 'getResolvedLinkTitle', 'getResolvedQuickActionTitle',

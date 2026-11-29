@@ -41,6 +41,7 @@ test('제목 DOM: 사이트 스타일이 추출, 매칭, 등록 및 다운로드
     const commonSource = fs.readFileSync(path.join(root, 'common.js'), 'utf8');
     const uiSource = fs.readFileSync(path.join(root, 'book-ui.js'), 'utf8');
     const functions = [
+        'isBookMatchingEnabled', 'rememberMatchingState', 'rememberMatchingTitleState',
         'getTitleTextContent', 'getChatingWikiListTitle', 'getPureLinkText',
         'normalizeTitleCorrectionKeyPart', 'getTitleCorrectionKey', 'normalizeStoredTitleCorrection',
         'getResolvedSiteTitle', 'getResolvedTitleMatchParts', 'getResolvedLinkTitle', 'getResolvedQuickActionTitle',
@@ -58,6 +59,7 @@ test('제목 DOM: 사이트 스타일이 추출, 매칭, 등록 및 다운로드
             getComputedStyle: window.getComputedStyle.bind(window)
         };
         const api = (function(window) {
+            const currentStorageData = {};
             let siteTitleColorObserver = null;
             let globalDetailSelector = null;
             let lastRightClickedLink = null, lastRightClickedElement = null, lastRightClickedContext = null;

@@ -176,6 +176,30 @@ const BookMatchUI = (() => {
         button.replaceChildren(icon);
     }
 
+    function setHidePanelCollapsed(panel, value) {
+        if (!panel) return;
+        const collapsed = value === true;
+        const heading = panel.querySelector('.bm-qh-heading');
+        const body = panel.querySelector('.bm-qh-body');
+        const toggle = panel.querySelector('.bm-qh-toggle-btn');
+        panel.classList.toggle('is-collapsed', collapsed);
+        heading.setAttribute('aria-hidden', String(collapsed));
+        body.inert = collapsed;
+        body.setAttribute('aria-hidden', String(collapsed));
+        toggle.textContent = collapsed ? '+' : '−';
+        toggle.setAttribute('aria-expanded', String(!collapsed));
+        toggle.setAttribute('aria-label', collapsed ? '게시물 숨김 펼치기' : '게시물 숨김 접기');
+        toggle.title = collapsed ? '게시물 숨김 펼치기' : '게시물 숨김 접기';
+    }
+
+    function setHidePanelMatchingEnabled(panel, value) {
+        if (!panel) return;
+        const enabled = value !== false;
+        const input = panel.querySelector('.bm-qh-matching-input');
+        input.checked = enabled;
+        input.title = enabled ? '매칭 켜짐 · 클릭하여 끄기' : '매칭 꺼짐 · 클릭하여 켜기';
+    }
+
     function createHidePanel(settings, onChange, prefix = 'bm', demo = false) {
         const panel = document.createElement('div');
         panel.id = `${prefix}-quick-hide-panel`;
@@ -191,10 +215,6 @@ const BookMatchUI = (() => {
         toggle.type = 'button';
         toggle.id = `${prefix}-qh-toggle-btn`;
         toggle.className = 'bm-qh-toggle-btn';
-        toggle.textContent = '−';
-        toggle.setAttribute('aria-label', '게시물 숨김 접기');
-        toggle.title = '게시물 숨김 접기';
-        toggle.setAttribute('aria-expanded', 'true');
         toggle.setAttribute('aria-controls', `${prefix}-qh-heading ${prefix}-qh-content`);
         heading.appendChild(title);
         const content = document.createElement('div');
@@ -238,15 +258,36 @@ const BookMatchUI = (() => {
         }
         toggle.addEventListener('click', () => {
             const previousBounds = panel.getBoundingClientRect();
-            const collapsed = panel.classList.toggle('is-collapsed');
-            heading.setAttribute('aria-hidden', String(collapsed));
-            body.inert = collapsed;
-            body.setAttribute('aria-hidden', String(collapsed));
-            toggle.textContent = collapsed ? '+' : '−';
-            toggle.setAttribute('aria-expanded', String(!collapsed));
-            toggle.setAttribute('aria-label', collapsed ? '게시물 숨김 펼치기' : '게시물 숨김 접기');
-            toggle.title = collapsed ? '게시물 숨김 펼치기' : '게시물 숨김 접기';
+            const collapsed = !panel.classList.contains('is-collapsed');
+            setHidePanelCollapsed(panel, collapsed);
+            onChange('quickHidePanelCollapsed', collapsed);
             if (typeof LibraryMotion !== 'undefined') LibraryMotion.resize(panel, previousBounds);
+        });
+        const matchingLabel = document.createElement('label');
+        matchingLabel.className = 'bm-qh-label bm-qh-matching';
+        const matchingSwitch = document.createElement('span');
+        matchingSwitch.className = 'bm-toggle-switch';
+        const matchingInput = document.createElement('input');
+        matchingInput.type = 'checkbox';
+        matchingInput.id = `${prefix}-qh-matching`;
+        matchingInput.className = 'bm-qh-matching-input';
+        matchingInput.setAttribute('role', 'switch');
+        matchingInput.setAttribute('aria-label', '도서 매칭');
+        const matchingSlider = document.createElement('span');
+        matchingSlider.className = 'bm-slider';
+        matchingSlider.setAttribute('aria-hidden', 'true');
+        const matchingThumb = document.createElement('span');
+        matchingThumb.className = 'bm-switch-thumb';
+        const matchingText = document.createElement('span');
+        matchingText.className = 'bm-switch-text';
+        matchingText.textContent = '매칭';
+        matchingSlider.append(matchingThumb, matchingText);
+        matchingSwitch.append(matchingInput, matchingSlider);
+        matchingLabel.appendChild(matchingSwitch);
+        matchingInput.addEventListener('change', () => {
+            setHidePanelMatchingEnabled(panel, matchingInput.checked);
+            if (typeof LibraryMotion !== 'undefined') LibraryMotion.toggleSwitch(matchingThumb, matchingInput.checked);
+            onChange('matchingEnabled', matchingInput.checked);
         });
         bodyInner.appendChild(content);
         if (demo) {
@@ -259,7 +300,9 @@ const BookMatchUI = (() => {
             bodyInner.appendChild(caption);
         }
         body.appendChild(bodyInner);
-        panel.append(heading, body, toggle);
+        panel.append(heading, body, toggle, matchingLabel);
+        setHidePanelCollapsed(panel, settings.quickHidePanelCollapsed);
+        setHidePanelMatchingEnabled(panel, settings.matchingEnabled);
         return panel;
     }
 
@@ -281,5 +324,5 @@ const BookMatchUI = (() => {
             </div>`;
     }
 
-    return { getPresentation, getUpgrades, shouldHidePost, displayMatchScore, matchScoreHtml, createHidePanel, quickActionsStyle, quickButtonStyle, quickButtons, getQuickPreferences, getQuickSettingsSignature, renderQuickButtonContent, missingPopoverStyle, missingPopoverHtml };
+    return { getPresentation, getUpgrades, shouldHidePost, displayMatchScore, matchScoreHtml, createHidePanel, setHidePanelCollapsed, setHidePanelMatchingEnabled, quickActionsStyle, quickButtonStyle, quickButtons, getQuickPreferences, getQuickSettingsSignature, renderQuickButtonContent, missingPopoverStyle, missingPopoverHtml };
 })();

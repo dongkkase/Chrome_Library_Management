@@ -1,5 +1,5 @@
 // [사이트 분리 로직] 사이트별로 허용할 다운로드 모듈을 제한합니다.
-const BM_STORAGE_DEFAULTS = { allowedSites: [], missingVolsMap: {}, titleCorrections: {}, editionKeywords: getDefaultEditionKeywords(), filterWords: [], bookStoreChange: null, showDownloadUI: true, hideUselessComments: true, connectEverything: false, showListQuickBtn: false, showListQuickBtnHover: false, quickButtonVisibility: {}, quickButtonsCompact: false, quickButtonsMini: false, useCustomTheme: false, supportSingleChar: false, hideExclude: false, hideComplete: false, hideIncomplete: false, hideTranslate: false, hideNew: false, hideQuickMenu: false };
+const BM_STORAGE_DEFAULTS = { allowedSites: [], missingVolsMap: {}, titleCorrections: {}, editionKeywords: getDefaultEditionKeywords(), filterWords: [], bookStoreChange: null, showDownloadUI: true, hideUselessComments: true, connectEverything: false, showListQuickBtn: false, showListQuickBtnHover: false, quickButtonVisibility: {}, quickButtonsCompact: false, quickButtonsMini: false, useCustomTheme: false, supportSingleChar: false, hideExclude: false, hideComplete: false, hideIncomplete: false, hideTranslate: false, hideNew: false, hideQuickMenu: false, quickHidePanelCollapsed: false, matchingEnabled: true };
 
 function isExtensionContextValid() {
     try {
@@ -1652,8 +1652,14 @@ function injectQuickHidePanel() {
         hideComplete: isHideComplete,
         hideIncomplete: isHideIncomplete,
         hideTranslate: isHideTranslate,
-        hideNew: isHideNew
-    }, (key, checked) => safeStorageSet({ [key]: checked }));
+        hideNew: isHideNew,
+        quickHidePanelCollapsed: currentStorageData.quickHidePanelCollapsed,
+        matchingEnabled: currentStorageData.matchingEnabled
+    }, (key, checked) => {
+        if (key === 'quickHidePanelCollapsed') currentStorageData[key] = checked;
+        if (key === 'matchingEnabled') setBookMatchingEnabled(checked);
+        safeStorageSet({ [key]: checked });
+    });
     const dock = document.createElement('div');
     dock.id = 'bm-quick-dock';
     dock.className = 'bm-quick-dock';
@@ -1675,6 +1681,8 @@ function updateQuickHidePanel() {
     } else {
         injectQuickHidePanel();
     }
+    BookMatchUI.setHidePanelCollapsed(document.getElementById('bm-quick-hide-panel'), currentStorageData.quickHidePanelCollapsed);
+    BookMatchUI.setHidePanelMatchingEnabled(document.getElementById('bm-quick-hide-panel'), currentStorageData.matchingEnabled);
     const excludeCb = document.getElementById('bm-qh-exclude');
     const completeCb = document.getElementById('bm-qh-complete');
     const incompleteCb = document.getElementById('bm-qh-incomplete');
@@ -2105,7 +2113,7 @@ function suppressManagedMutationRefresh() {
 }
 
 function refreshRelatedBookElements(impact) {
-    if (!impact || !isDataLoaded || !isTargetSite) return;
+    if (!impact || !isDataLoaded || !isTargetSite || !isBookMatchingEnabled()) return;
 
     const relatedLinks = [];
     const seenLinks = new Set();
@@ -2582,6 +2590,7 @@ function createButton(insertAfterElement, url, pw, targetType, bookTitle, hasTra
 }
 
 function syncSiteTitleColorBadges(element) {
+    if (!isBookMatchingEnabled()) return;
     const hostname = window.location.hostname;
     if (!['tcafe21.com', 'lamu.club'].some(domain => hostname === domain || hostname.endsWith(`.${domain}`))) return;
 
@@ -2630,6 +2639,68 @@ function syncSiteTitleColorBadges(element) {
             badge.setAttribute('aria-label', label);
         }
     });
+}
+
+function isBookMatchingEnabled() {
+    return currentStorageData.matchingEnabled !== false;
+}
+
+function rememberMatchingState(element, properties, rememberTitle = false) {
+    const state = element._bmMatchingOriginalState || { styles: new Map() };
+    for (const property of properties) {
+        if (!state.styles.has(property)) {
+            state.styles.set(property, [element.style.getPropertyValue(property), element.style.getPropertyPriority(property)]);
+        }
+    }
+    if (rememberTitle && !Object.hasOwn(state, 'title')) state.title = element.getAttribute('title');
+    element._bmMatchingOriginalState = state;
+    element.dataset.bmMatchingManaged = 'true';
+}
+
+function rememberMatchingTitleState(element) {
+    rememberMatchingState(element, ['background-color', 'padding', 'border-radius', 'text-decoration', 'color', 'opacity', 'font-weight'], true);
+}
+
+function clearBookMatching() {
+    if (applyStylesFrame) cancelAnimationFrame(applyStylesFrame);
+    applyStylesFrame = null;
+    document.querySelectorAll('[data-bm-matching-managed]').forEach(element => {
+        const state = element._bmMatchingOriginalState;
+        if (state) {
+            for (const [property, [value, priority]] of state.styles) {
+                if (value) element.style.setProperty(property, value, priority);
+                else element.style.removeProperty(property);
+            }
+            if (Object.hasOwn(state, 'title')) {
+                if (state.title === null) element.removeAttribute('title');
+                else element.setAttribute('title', state.title);
+            }
+        }
+        delete element._bmMatchingOriginalState;
+        delete element._bmData;
+        delete element._bmDetailData;
+        delete element.dataset.bmMatchingManaged;
+        delete element.dataset.bmTitleStyled;
+        delete element.dataset.bmShouldHide;
+        delete element.dataset.bmIsDetail;
+    });
+    document.querySelectorAll('.book-badge, .bm-quick-actions, .bm-badge-br, .bm-site-color-badge').forEach(element => element.remove());
+    document.querySelectorAll('[data-bm-site-color]').forEach(element => delete element.dataset.bmSiteColor);
+    siteTitleColorObserver?.disconnect();
+    if (contentVolPopover) {
+        flushPendingContentMissingVolSave();
+        contentVolPopover.style.display = 'none';
+    }
+}
+
+function setBookMatchingEnabled(value) {
+    const enabled = value !== false;
+    const changed = isBookMatchingEnabled() !== enabled;
+    currentStorageData.matchingEnabled = enabled;
+    BookMatchUI.setHidePanelMatchingEnabled(document.getElementById('bm-quick-hide-panel'), enabled);
+    if (!changed) return;
+    if (enabled) debouncedApplyStyles();
+    else clearBookMatching();
 }
 
 function setManagedTitleStyle(target, property, value) {
@@ -2741,6 +2812,7 @@ function openMissingPopoverContent(targetMatchKey, badgeElement, preferredBookId
     }
 
     flushPendingContentMissingVolSave().then(() => {
+        if (!isBookMatchingEnabled()) return;
         const preferredBook = preferredBookId !== null && preferredBookId !== undefined
             ? cachedBookList.find(book => areBookIdsEqual(book.id, preferredBookId))
             : null;
@@ -3169,6 +3241,7 @@ function getDetailRenderTargets(detailElement) {
 }
 
 function applyStyleToSingleLink(link) {
+    if (!isBookMatchingEnabled()) return;
     // 핵심 방어: 이미 상세페이지 로직이 처리한 요소면 일반 링크 함수는 쳐다보지도 않고 도망감 (무한루프 차단)
     if (link.dataset.bmIsDetail === "true") return; 
 
@@ -3177,6 +3250,8 @@ function applyStyleToSingleLink(link) {
     const badgeTarget = renderTargets.badgeTarget;
     const actionsTarget = renderTargets.actionsTarget;
     const titleStyleTarget = renderTargets.titleStyleTarget || link;
+    rememberMatchingTitleState(link);
+    if (titleStyleTarget !== link) rememberMatchingTitleState(titleStyleTarget);
 
     if (renderTargets.usesSeparateTargets) {
         link.querySelectorAll('.book-badge').forEach(badge => {
@@ -3350,6 +3425,7 @@ function applyStyleToSingleLink(link) {
             existingActions = actionsTarget.querySelector(':scope > .bm-quick-actions.list-actions');
             if (existingActions) {
                 if (isChatingWikiSite) {
+                    rememberMatchingState(actionsTarget, ['display', 'flex-wrap']);
                     actionsTarget.style.setProperty("display", "flex", "important");
                     actionsTarget.style.setProperty("flex-wrap", "wrap", "important");
                 }
@@ -3375,6 +3451,7 @@ function applyStyleToSingleLink(link) {
         const parentEl = link.closest(globalHideSelector);
         if (parentEl) {
             if (shouldHide) {
+                rememberMatchingState(parentEl, ['display']);
                 link.dataset.bmShouldHide = "true";
                 parentEl.style.setProperty("display", "none", "important");
             } else {
@@ -3390,6 +3467,8 @@ function applyStyleToSingleLink(link) {
 }
 
 function applyStyleToDetailElement(el) {
+    if (!isBookMatchingEnabled()) return;
+    rememberMatchingTitleState(el);
     // 핵심 방어 마커 부착: 내가 상세페이지 로직으로 찜했으니 단일 링크 로직은 건들지 마라 선언
     el.dataset.bmIsDetail = "true"; 
 
@@ -3439,6 +3518,7 @@ function applyStyleToDetailElement(el) {
         return;
     }
 
+    rememberMatchingState(el, ['white-space', 'overflow', 'text-overflow', 'word-break', 'height', 'line-height', 'margin-bottom', 'display']);
     el.style.setProperty("white-space", "normal", "important");
     el.style.setProperty("overflow", "visible", "important");
     el.style.setProperty("text-overflow", "clip", "important");
@@ -3624,12 +3704,12 @@ function applyStyles() {
       });
   }
 
-  if (globalDetailSelector) {
+  if (globalDetailSelector && isBookMatchingEnabled()) {
       const detailEls = document.querySelectorAll(globalDetailSelector);
       for(let i=0; i<detailEls.length; i++) applyStyleToDetailElement(detailEls[i]);
   }
 
-  const targetAreas = getGlobalTargetElements();
+  const targetAreas = isBookMatchingEnabled() ? getGlobalTargetElements() : [];
   let allLinks = [];
 
   targetAreas.forEach(area => {
@@ -3655,11 +3735,12 @@ function applyStyles() {
   const chunkSize = Math.max(10, Math.floor(maxOpsPerFrame / currentBookCount)); 
 
     function processChunk() {
+        if (!isBookMatchingEnabled()) return;
         const end = Math.min(index + chunkSize, allLinks.length);
         for (; index < end; index++) applyStyleToSingleLink(allLinks[index]);
         if (index < allLinks.length) applyStylesFrame = requestAnimationFrame(processChunk);
     }
-    applyStylesFrame = requestAnimationFrame(processChunk);
+    applyStylesFrame = isBookMatchingEnabled() ? requestAnimationFrame(processChunk) : null;
 
     if (document.readyState === 'complete' && globalBoardJS2) {
         try {
@@ -4056,6 +4137,13 @@ try {
     if (isExtensionContextValid()) {
         chrome.storage.onChanged.addListener((changes, namespace) => {
             if (namespace !== 'local') return;
+
+            if (changes.quickHidePanelCollapsed) {
+                currentStorageData.quickHidePanelCollapsed = changes.quickHidePanelCollapsed.newValue === true;
+                BookMatchUI.setHidePanelCollapsed(document.getElementById('bm-quick-hide-panel'), currentStorageData.quickHidePanelCollapsed);
+            }
+
+            if (changes.matchingEnabled) setBookMatchingEnabled(changes.matchingEnabled.newValue);
 
             if (changes.enableShortcuts) {
                 bookShortcuts.setEnabled(changes.enableShortcuts.newValue);

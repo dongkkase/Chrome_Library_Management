@@ -89,7 +89,7 @@ test('사용방법 페이지에서 목록과 상세 퀵 메뉴 표시를 실제�
     const match = browser.stdout.match(/<pre id="help-test-results">([\s\S]*?)<\/pre>/);
     assert.ok(match, `사용방법 테스트 결과가 없습니다: ${browser.stderr}\n${browser.stdout}`);
     const results = JSON.parse(match[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
-    assert.equal(results.length, 6, '필수 사용방법 테스트가 모두 실행되어야 합니다.');
+    assert.equal(results.length, 7, '필수 사용방법 테스트가 모두 실행되어야 합니다.');
     for (const result of results) {
         await t.test(result.name, () => assert.equal(result.ok, true, result.error));
     }
@@ -167,6 +167,22 @@ async function runHelpDisplayTests(calls) {
         assertControls(false, false);
         assertButtons(false);
         assert(document.querySelector('#exampleRows .bm-category-button').dataset.value === 'comic', '실제 등록 분류가 체험 분류에 적용되었습니다.');
+    });
+
+    await check('접힌 퀵메뉴의 매칭 스위치와 기존 체험 스위치가 함께 동작한다', () => {
+        byId('demo-qh-toggle-btn').click();
+        const matching = byId('demo-qh-matching');
+        matching.click();
+        assert(!matching.checked && !byId('demoEnabled').checked, '매칭 해제가 체험에 반영되지 않았습니다.');
+        assert(!matching.disabled, '매칭을 끈 뒤 다시 켤 수 없습니다.');
+        assert(!document.querySelector('#exampleRows .book-badge, #exampleRows .bm-quick-actions'), '매칭 표시가 남았습니다.');
+        assert(byId('demo-quick-hide-panel').classList.contains('is-collapsed'), '접기 상태가 변경되었습니다.');
+        matching.click();
+        assert(byId('demoEnabled').checked && document.querySelector('#exampleRows .book-badge'), '매칭을 다시 켜지 못했습니다.');
+        toggle('demoEnabled', false);
+        assert(!matching.checked, '기존 매칭 체험 스위치가 퀵메뉴에 반영되지 않았습니다.');
+        byId('resetDemo').click();
+        assert(matching.checked, '초기화 후 매칭 스위치가 켜지지 않았습니다.');
     });
 
     await check('목록과 상세의 아이콘·미니 토글을 공유하고 SVG·말풍선을 표시한다', async () => {

@@ -48,6 +48,9 @@ test('퀵 버튼 표시 설정과 아이콘 모드는 실제 DOM에서도 동작
         ${uiSource}
         const api = (() => {
             let currentStorageData = {};
+            let applyStylesFrame = null, siteTitleColorObserver = null, contentVolPopover = null;
+            let matchingCalls = 0, scheduledRenders = 0;
+            const debouncedApplyStyles = () => { scheduledRenders++; };
             const timers = [], messages = [], copied = [], toasts = [];
             const navigator = { clipboard: { writeText: async title => { copied.push(title); } } };
             const setTimeout = callback => { timers.push(callback); return timers.length; };
@@ -58,8 +61,9 @@ test('퀵 버튼 표시 설정과 아이콘 모드는 실제 DOM에서도 동작
             const showInfoToast = (...args) => toasts.push(args);
             const sendRuntimeMessage = message => messages.push(message);
             const isSupportSingleCharEnabled = false, isShowListQuickBtn = true, isAllowedBoard = true;
-            const isHideExclude = false, isHideComplete = false, isHideIncomplete = false;
-            const isHideTranslate = false, isHideNew = false, globalHideSelector = '';
+            const isHideExclude = false, isHideIncomplete = false;
+            let isHideComplete = false;
+            const isHideTranslate = false, isHideNew = false, globalHideSelector = '.post-row';
             const syncSiteTitleColorBadges = () => {};
             const hasSiteTranslationEdition = () => false;
             const hasTranslationEditionMarker = () => false;
@@ -69,10 +73,18 @@ test('퀵 버튼 표시 설정과 아이콘 모드는 실제 DOM에서도 동작
             const getResolvedTitleMatchParts = value => ({ baseOriginal: value.title, baseNoSpace: '테스트도서', matchKey: '테스트도서' });
             const getBookVolume = () => 0;
             const normalizeBookCategory = value => value || 'uncategorized';
-            const findMatchingBook = () => ({ book: { id: 1, title: '테스트 도서', type: 'complete', lastVol: '1' }, candidates: [], maxScore: 100 });
+            const findMatchingBook = () => {
+                matchingCalls++;
+                return { book: { id: 1, title: '테스트 도서', type: 'complete', lastVol: '1' }, candidates: [], maxScore: 100 };
+            };
             const clearManagedTitleStyles = () => {};
             const setManagedTitleStyle = (element, property, value) => element.style.setProperty(property, value);
             const removeBadge = () => {};
+            ${extractFunction(contentSource, 'isBookMatchingEnabled')}
+            ${extractFunction(contentSource, 'rememberMatchingState')}
+            ${extractFunction(contentSource, 'rememberMatchingTitleState')}
+            ${extractFunction(contentSource, 'clearBookMatching')}
+            ${extractFunction(contentSource, 'setBookMatchingEnabled')}
             ${extractFunction(contentSource, 'createRegistrationCategoryControl')}
             ${extractFunction(contentSource, 'createQuickActions')}
             ${extractFunction(contentSource, 'getListRenderTargets')}
@@ -83,6 +95,10 @@ test('퀵 버튼 표시 설정과 아이콘 모드는 실제 DOM에서도 동작
                 create: (hasBook = true, matchCandidates = []) => createQuickActions({ pureTitle: '테스트 도서', matchCandidates }, hasBook),
                 render: (element, detail) => detail ? applyStyleToDetailElement(element) : applyStyleToSingleLink(element),
                 settings: value => { currentStorageData = value; },
+                setMatchingEnabled: setBookMatchingEnabled,
+                setHideComplete: value => { isHideComplete = value; },
+                matchingCalls: () => matchingCalls,
+                scheduledRenders: () => scheduledRenders,
                 messages, copied, toasts,
                 flushTimers: async () => {
                     await Promise.resolve();
@@ -91,6 +107,8 @@ test('퀵 버튼 표시 설정과 아이콘 모드는 실제 DOM에서도 동작
                 },
                 reset: () => {
                     currentStorageData = {};
+                    isHideComplete = false;
+                    matchingCalls = scheduledRenders = 0;
                     timers.length = messages.length = copied.length = toasts.length = 0;
                 }
             };
@@ -118,7 +136,7 @@ test('퀵 버튼 표시 설정과 아이콘 모드는 실제 DOM에서도 동작
     const match = browser.stdout.match(/<pre id="results">([\s\S]*?)<\/pre>/);
     assert.ok(match, `브라우저 테스트 결과가 없습니다: ${browser.stderr}\n${browser.stdout}`);
     const results = JSON.parse(match[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
-    assert.equal(results.length, 12, '필수 브라우저 테스트가 모두 실행되어야 합니다.');
+    assert.equal(results.length, 16, '필수 브라우저 테스트가 모두 실행되어야 합니다.');
     for (const result of results) {
         await t.test(result.name, () => assert.equal(result.ok, true, result.error));
     }
@@ -128,6 +146,9 @@ async function runQuickButtonTests(api) {
     const results = [];
     function assert(condition, message = '조건이 일치하지 않습니다.') {
         if (!condition) throw new Error(message);
+    }
+    function styleSignature(element) {
+        return Array.from(element.style).sort().map(property => `${property}:${element.style.getPropertyValue(property)}!${element.style.getPropertyPriority(property)}`).join(';');
     }
     async function check(name, run) {
         api.reset();
@@ -163,6 +184,97 @@ async function runQuickButtonTests(api) {
         const categoryButton = actions.querySelector('.bm-registration-category .bm-category-button');
         assert(categoryButton?.getBoundingClientRect().height === height, `등록 분류 버튼 높이가 ${height}px가 아닙니다.`);
     }
+
+    await check('매칭을 끄면 숨긴 게시물과 원래 제목 스타일을 복원하고 재활성화 시 다시 적용한다', () => {
+        const row = document.createElement('div');
+        row.className = 'post-row';
+        row.style.setProperty('display', 'grid', 'important');
+        const link = document.createElement('a');
+        link.textContent = '테스트 도서';
+        link.title = '사이트 원래 설명';
+        link.style.setProperty('color', 'rgb(12, 34, 56)', 'important');
+        link.style.padding = '3px';
+        row.appendChild(link);
+        document.body.appendChild(row);
+        const originalStyle = styleSignature(link);
+        api.setHideComplete(true);
+        api.render(link, false);
+        api.render(link, false);
+        assert(row.style.display === 'none', '완결 숨김이 적용되지 않았습니다.');
+        assert(link.querySelector('.book-badge') && link.querySelector('.bm-quick-actions'), '매칭 표시가 없습니다.');
+        const calls = api.matchingCalls();
+        api.setMatchingEnabled(false);
+        assert(row.style.display === 'grid' && row.style.getPropertyPriority('display') === 'important', '원래 게시물 표시값을 복원하지 못했습니다.');
+        assert(styleSignature(link) === originalStyle && link.title === '사이트 원래 설명', '원래 제목 스타일이나 설명이 손상되었습니다.');
+        assert(!link.querySelector('.book-badge, .bm-quick-actions, .bm-badge-br'), '매칭 표시가 남았습니다.');
+        api.render(link, false);
+        const added = document.createElement('a');
+        added.textContent = '나중에 추가된 도서';
+        document.body.appendChild(added);
+        api.render(added, false);
+        assert(api.matchingCalls() === calls, '매칭을 꺼도 다시 조회합니다.');
+        api.setMatchingEnabled(true);
+        assert(api.scheduledRenders() === 1, '다시 켤 때 페이지 갱신을 예약하지 않습니다.');
+        api.render(link, false);
+        assert(row.style.display === 'none' && link.querySelector('.book-badge'), '기존 숨김 설정으로 재적용하지 못했습니다.');
+        api.setMatchingEnabled(false);
+        assert(row.style.display === 'grid' && styleSignature(link) === originalStyle, '반복 전환 후 원본이 손상되었습니다.');
+    });
+
+    await check('상세 매칭을 끄면 원래 레이아웃을 복원하고 목록·상세 처리가 중지된다', () => {
+        const detail = document.createElement('h1');
+        detail.textContent = '테스트 도서';
+        detail.style.cssText = 'white-space: nowrap; overflow: hidden; height: 32px; color: rgb(60, 70, 80);';
+        document.body.appendChild(detail);
+        const originalStyle = styleSignature(detail);
+        api.render(detail, true);
+        assert(detail.querySelector('.book-badge'), '상세 배지가 없습니다.');
+        const calls = api.matchingCalls();
+        api.setMatchingEnabled(false);
+        assert(styleSignature(detail) === originalStyle && !detail.hasAttribute('title'), '상세 화면 원래 상태를 복원하지 못했습니다.');
+        assert(!detail.querySelector('.book-badge, .bm-quick-actions, .bm-badge-br'), '상세 매칭 표시가 남았습니다.');
+        api.render(detail, true);
+        assert(api.matchingCalls() === calls && !detail.dataset.bmIsDetail, '비활성 상세 화면을 다시 처리합니다.');
+    });
+
+    await check('매칭 스위치는 접기 버튼 오른쪽에서 접힌 상태에도 조작할 수 있다', () => {
+        const changes = [];
+        const panel = BookMatchUI.createHidePanel({}, (key, value) => changes.push([key, value]));
+        document.body.appendChild(panel);
+        const toggle = panel.querySelector('.bm-qh-toggle-btn');
+        const input = panel.querySelector('.bm-qh-matching-input');
+        const rect = input.getBoundingClientRect();
+        assert(rect.width === 64 && rect.left > toggle.getBoundingClientRect().right, '스위치가 접기 버튼 오른쪽에 없습니다.');
+        toggle.click();
+        const collapsed = input.getBoundingClientRect();
+        assert(collapsed.width === 64 && collapsed.height === 28, '접힌 상태에서 스위치가 가려집니다.');
+        assert(collapsed.right <= panel.getBoundingClientRect().right, '스위치가 패널 밖으로 넘칩니다.');
+        input.click();
+        assert(!input.checked && input.title.includes('꺼짐'), '매칭 끄기 상태가 반영되지 않습니다.');
+        assert(panel.classList.contains('is-collapsed'), '매칭 전환이 접기 상태를 변경합니다.');
+        assert(changes.some(([key, value]) => key === 'matchingEnabled' && value === false), '매칭 설정 변경이 전달되지 않습니다.');
+        assert(!input.closest('[inert]'), '매칭 스위치가 접힌 본문과 함께 비활성화됩니다.');
+    });
+
+    await check('좁은 화면에서도 매칭 스위치와 접기 버튼이 겹치지 않는다', async () => {
+        const frame = document.createElement('iframe');
+        frame.style.cssText = 'width: 375px; height: 240px; border: 0;';
+        const loaded = new Promise(resolve => { frame.onload = resolve; });
+        frame.srcdoc = '<!doctype html><link rel="stylesheet" href="' + document.querySelector('link').href + '"><body></body>';
+        document.body.appendChild(frame);
+        await loaded;
+        const panel = BookMatchUI.createHidePanel({}, () => {});
+        frame.contentDocument.body.appendChild(panel);
+        const toggle = panel.querySelector('.bm-qh-toggle-btn');
+        const input = panel.querySelector('.bm-qh-matching-input');
+        for (const collapsed of [false, true]) {
+            BookMatchUI.setHidePanelCollapsed(panel, collapsed);
+            const bounds = panel.getBoundingClientRect();
+            const switchBounds = input.getBoundingClientRect();
+            assert(switchBounds.left > toggle.getBoundingClientRect().right, '좁은 화면에서 버튼이 겹칩니다.');
+            assert(switchBounds.height === 28 && switchBounds.right <= bounds.right && bounds.left >= 0, '좁은 화면에서 스위치가 잘립니다.');
+        }
+    });
 
     await check('설정 없는 기존 사용자는 모든 버튼과 텍스트 표시를 유지한다', () => {
         const actions = mount();

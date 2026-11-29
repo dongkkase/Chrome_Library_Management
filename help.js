@@ -165,6 +165,7 @@
     }
 
     function updateQuickDisplay() {
+        BookMatchUI.setHidePanelMatchingEnabled(hidePanel, enabledInput.checked);
         closeMissing();
         syncQuickDisplayControls();
         renderBoard();
@@ -174,7 +175,7 @@
     function renderBoard() {
         clearDemoRegion(rows);
         registrationDropdowns.forEach(dropdown => { dropdown.button.disabled = !enabledInput.checked; });
-        document.querySelectorAll('#demo-quick-hide-panel input').forEach(input => { input.disabled = !enabledInput.checked; });
+        document.querySelectorAll('#demo-quick-hide-panel [data-hide-setting]').forEach(input => { input.disabled = !enabledInput.checked; });
         hoverInput.disabled = !enabledInput.checked;
         let hiddenCount = 0;
         for (const book of books) {
@@ -366,6 +367,11 @@
     });
 
     const hidePanel = BookMatchUI.createHidePanel(hiddenSettings, (key, checked) => {
+        if (key === 'matchingEnabled') {
+            enabledInput.checked = checked;
+            updateQuickDisplay();
+            return;
+        }
         hiddenSettings[key] = checked;
         closeMissing();
         renderBoard();
@@ -407,7 +413,8 @@
         syncQuickDisplayControls({ animate: false });
         document.body.classList.remove('demo-quick-hover');
         Object.keys(hiddenSettings).forEach(key => { hiddenSettings[key] = false; });
-        hidePanel.querySelectorAll('input').forEach(input => { input.checked = false; });
+        hidePanel.querySelectorAll('[data-hide-setting]').forEach(input => { input.checked = false; });
+        BookMatchUI.setHidePanelMatchingEnabled(hidePanel, true);
         const panelToggle = hidePanel.querySelector('.bm-qh-toggle-btn');
         if (panelToggle.getAttribute('aria-expanded') === 'false') panelToggle.click();
         closeMissing();
