@@ -5,12 +5,63 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const root = path.join(__dirname, '..');
-const ui = vm.runInNewContext(fs.readFileSync(path.join(root, 'book-ui.js'), 'utf8') + '\nBookMatchUI;');
+const ui = vm.runInNewContext(fs.readFileSync(path.join(root, 'common.js'), 'utf8')
+    + fs.readFileSync(path.join(root, 'book-ui.js'), 'utf8') + '\nBookMatchUI;');
 const owned = (type, extra = {}) => ({ title: '예시 도서', type, resolution: '1500px', lastVol: '3', missingVols: [], ...extra });
 
 function hide(book, settings, extra = {}) {
     return ui.shouldHidePost({ book, siteRes: 1500, siteVol: 3, score: 100, ...extra }, settings);
 }
+
+test('복수 해상도는 순서와 구분자에 관계없이 최댓값으로 UP과 숨김 예외를 판단한다', () => {
+    for (const resolution of ['1080px,1470px', '1470px,1080px', '1080,1470px', '1080.1470', '1080 / 1470', '１０８０ｐｘ，１４７０ｐｘ']) {
+        const book = owned('incomplete', { resolution });
+        assert.equal(ui.getUpgrades(book, 1500, 3).resolution, true, resolution);
+        assert.equal(ui.getUpgrades(book, 1470, 3).resolution, false, resolution);
+        assert.equal(ui.getUpgrades(book, 1080, 3).resolution, false, resolution);
+        assert.equal(ui.getUpgrades(book, '1080px,1500px', 3).resolution, true, resolution);
+        assert.match(ui.getPresentation(book, 1500, 3).html, />UP</, resolution);
+        assert.equal(hide(book, { hideIncomplete: true }), false, resolution);
+        assert.equal(hide(book, { hideIncomplete: true }, { siteRes: 1470 }), true, resolution);
+    }
+    for (const resolution of ['', null, '확인 불가', '10801470px']) {
+        assert.equal(ui.getUpgrades(owned('incomplete', { resolution }), 1500, 3).resolution, false);
+    }
+});
+
+test('게시글의 복수 해상도는 권수와 연도를 제외하고 모든 px 표기에서 최댓값을 추출한다', () => {
+    for (const resolution of ['1080px,1748px', '1748px,1080px', '1748,1080px', '1748.1080px', '1748 / 1080p', '１７４８ｐｘ，１０８０ｐｘ']) {
+        assert.equal(ui.getSiteResolution(`2026년 예시 도서 1-3 [${resolution}]`), 1748, resolution);
+    }
+    for (const title of ['2026년 도서 1-3000권', '도서 [10801470px]', '도서 1470', '도서']) {
+        assert.equal(ui.getSiteResolution(title), 0, title);
+    }
+});
+
+test('중복 후보는 분류별 상태와 권수·누락을 표시하고 단일 도서로 확정하거나 점수를 꾸미지 않는다', () => {
+    const candidates = [
+        owned('incomplete', { id: 1, categoryId: 'uncategorized', resolution: '1748px,1080px', lastVol: '2' }),
+        owned('incomplete', { id: 2, categoryId: 'comic', resolution: '1080px', missingVols: [2] }),
+        owned('complete', { id: 3, categoryId: 'epub' }),
+        owned('exclude', { id: 4, categoryId: 'pdf' })
+    ];
+    const before = JSON.stringify(candidates);
+    for (const detail of [false, true]) {
+        const result = ui.getMatchPresentation({ book: null, candidates, ambiguous: true }, 1080, 3, detail);
+        assert.match(result.html, /등록 후보 4개/);
+        for (const label of ['미분류', '만화', 'EPUB', 'PDF', '미완', '완결', '제외', '2권', '3권', '누락:2']) {
+            assert.ok(result.html.includes(label), label);
+        }
+        assert.equal((result.html.match(/class="bm-match-candidate"/g) || []).length, 4);
+        assert.doesNotMatch(result.html, /bm-match-score|\(100%\)|유사 0%/);
+        assert.deepEqual(Object.keys(result.titleStyles), []);
+    }
+    assert.equal(JSON.stringify(candidates), before);
+    const unsafe = { ...candidates[0], title: '"><img src=x onerror=alert(1)>', resolution: '<script>1</script>' };
+    const escaped = ui.getMatchPresentation({ candidates: [unsafe], ambiguous: true }, 0, 0);
+    assert.doesNotMatch(escaped.html, /<img|<script/);
+    assert.match(escaped.html, /&lt;img/);
+});
 
 test('제외 숨김은 원래 매칭률이 95%를 초과할 때만 적용한다', () => {
     assert.equal(hide(owned('exclude'), { hideExclude: true }, { score: 95 }), false);

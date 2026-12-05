@@ -57,23 +57,27 @@ test('사이트 제목 색상: 실제 DOM에서 원본 색상 배지와 확장 �
             const currentStorageData = {};
             let siteTitleColorObserver = null;
             let matchedBook = null;
+            let matchedCandidates = [];
             const isExtensionContextValid = () => true;
             const isSupportSingleCharEnabled = false;
             const isShowListQuickBtn = false;
             const isAllowedBoard = false;
             const isHideExclude = false, isHideComplete = false, isHideIncomplete = false;
             const isHideTranslate = false, isHideNew = false;
-            const globalHideSelector = null;
+            const globalHideSelector = '.test-title';
             const hasSiteTranslationEdition = () => false;
             const hasTranslationEditionMarker = () => false;
             const getResolvedSiteTitle = title => ({ title, autoTitle: title, isCorrected: false });
             const getResolvedTitleMatchParts = value => ({ baseOriginal: value.title, baseNoSpace: value.title, matchKey: value.title });
-            const findMatchingBook = () => ({ book: matchedBook, maxScore: matchedBook ? 100 : 0 });
+            const findMatchingBook = () => matchedCandidates.length
+                ? { book: null, maxScore: 0, candidates: matchedCandidates, ambiguous: true }
+                : { book: matchedBook, maxScore: matchedBook ? 100 : 0 };
             ${functions}
             return {
                 syncSiteTitleColorBadges, applyStyleToSingleLink, applyStyleToDetailElement, getPureLinkText,
-                setBook: book => { matchedBook = book; },
-                reset: () => { siteTitleColorObserver?.disconnect(); siteTitleColorObserver = null; matchedBook = null; }
+                setBook: book => { matchedBook = book; matchedCandidates = []; },
+                setCandidates: books => { matchedBook = null; matchedCandidates = books; },
+                reset: () => { siteTitleColorObserver?.disconnect(); siteTitleColorObserver = null; matchedBook = null; matchedCandidates = []; }
             };
         })(testWindow);
         ${runSiteTitleColorTests.toString()}
@@ -188,6 +192,61 @@ async function runSiteTitleColorTests(api, testWindow) {
     for (const [label, render, tagName] of [
         ['목록', api.applyStyleToSingleLink, 'a'], ['상세', api.applyStyleToDetailElement, 'h1']
     ]) {
+        await check(`${label}: 분류 중복 등록 후 미완 배지를 유지하고 갱신·삭제 및 반복 렌더링 처리`, () => {
+            const { element } = createTitle(tagName);
+            const original = { ...owned('incomplete'), categoryId: 'uncategorized', lastVol: '2', resolution: '1748px,1080px' };
+            const added = { ...owned('incomplete'), id: 2, categoryId: 'comic', lastVol: '3', resolution: '1080px' };
+            api.setBook(original);
+            render(element);
+            api.setCandidates([original, added]);
+            render(element);
+            const badge = element.querySelector('.book-badge');
+            assert(badge, '중복 등록 후 배지가 사라졌습니다.');
+            assert(badge.querySelectorAll('.bm-match-candidate').length === 2);
+            assert(Array.from(badge.querySelectorAll('.bm-match-candidate')).every(candidate =>
+                getComputedStyle(candidate).color === color('#ffffff')), '미완 상태의 글자색이 배경과 구분되지 않습니다.');
+            for (const text of ['등록 후보 2개', '미완', '미분류', '만화', '2권', '3권']) {
+                assert(badge.textContent.includes(text), `후보 정보가 없습니다: ${text}`);
+            }
+            const data = tagName === 'a' ? element._bmData : element._bmDetailData;
+            assert(data.matchedBookId === null && data.matchCandidates.length === 2, '중복 후보를 단일 도서로 확정했습니다.');
+            if (tagName === 'a') assert(element.dataset.bmShouldHide === 'false');
+            assert(api.getPureLinkText(element) === title, '후보 배지가 제목 추출을 오염시켰습니다.');
+            const observer = new MutationObserver(() => {});
+            observer.observe(element, { childList: true, subtree: true });
+            try {
+                for (let index = 0; index < 3; index++) render(element);
+                assert(element.querySelector('.book-badge') === badge, '같은 후보 배지를 다시 만들었습니다.');
+                assert(observer.takeRecords().length === 0, '반복 렌더링이 DOM 자식을 변경했습니다.');
+            } finally {
+                observer.disconnect();
+            }
+            api.setCandidates([original, { ...added, lastVol: '4', missingVols: [2] }]);
+            render(element);
+            assert(element.querySelector('.book-badge').textContent.includes('4권'));
+            assert(element.querySelector('.book-badge').textContent.includes('누락:2'));
+            api.setBook(original);
+            render(element);
+            assert(!element.querySelector('.bm-match-candidate'));
+            assert(element.querySelector('.book-badge').textContent.includes('2권'));
+            api.setBook(null);
+            render(element);
+            assert(!element.querySelector('.book-badge'), '모든 항목을 삭제해도 후보 배지가 남았습니다.');
+        });
+
+        await check(`${label}: 게시글과 보유 정보의 복수 해상도는 최댓값으로 비교`, () => {
+            const { element, marker } = createTitle(tagName);
+            marker.textContent = '예시 도서 1-3 [1080px,1748px]';
+            api.setBook({ ...owned('incomplete'), resolution: '1080px,1470px', lastVol: '3' });
+            render(element);
+            const data = tagName === 'a' ? element._bmData : element._bmDetailData;
+            assert(data.siteRes === 1748, `게시글 해상도: ${data.siteRes}`);
+            assert(element.querySelector('.book-badge').textContent.includes('UP'), '고해상도 UP 표시가 없습니다.');
+            api.setBook({ ...owned('incomplete'), resolution: '1748px,1080px', lastVol: '3' });
+            render(element);
+            assert(!element.querySelector('.book-badge').textContent.includes('UP'), '같은 해상도를 업그레이드로 표시했습니다.');
+        });
+
         await check(`${label}: 등록 삭제 시 기존 확장 색상과 굵기 제거`, () => {
             const { element, marker } = createTitle(tagName);
             api.setBook(owned('complete'));

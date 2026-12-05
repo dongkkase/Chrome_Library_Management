@@ -2719,7 +2719,7 @@ function clearManagedTitleStyles(target) {
     return true;
 }
 
-function removeBadge(link, titleStyleTarget = link) {
+function removeBadge(link, titleStyleTarget = link, preserveBadge = false) {
     const clearedLinkStyle = clearManagedTitleStyles(link);
     const clearedTitleStyle = titleStyleTarget !== link && clearManagedTitleStyles(titleStyleTarget);
 
@@ -2733,7 +2733,7 @@ function removeBadge(link, titleStyleTarget = link) {
         link.style.removeProperty("border-radius");
         link.removeAttribute("title");
         const badge = link.querySelector(':scope > .book-badge');
-        if (badge) badge.remove();
+        if (badge && !preserveBadge) badge.remove();
     }
 }
 
@@ -3285,8 +3285,7 @@ function applyStyleToSingleLink(link) {
         } else {
             const titleParts = getResolvedTitleMatchParts(resolvedTitle);
             
-            const siteResMatch = originalText.match(/(\d{3,4})\s*p(?:x)?/i);
-            const siteRes = siteResMatch ? parseInt(siteResMatch[1], 10) : 0;
+            const siteRes = BookMatchUI.getSiteResolution(originalText);
             
             const siteVol = getBookVolume(originalText);
 
@@ -3325,7 +3324,7 @@ function applyStyleToSingleLink(link) {
     link._bmData.matchCandidates = match.candidates || [];
     link._bmData.matchedBookId = book ? book.id : null;
     
-    const presentation = BookMatchUI.getPresentation(book, siteRes, siteVol, maxScore);
+    const presentation = BookMatchUI.getMatchPresentation(match, siteRes, siteVol);
     const badgeStyle = presentation.style;
     const newBadgeHTML = presentation.html;
     const shouldHide = !match.ambiguous && BookMatchUI.shouldHidePost({
@@ -3348,7 +3347,7 @@ function applyStyleToSingleLink(link) {
         else if (book.type === 'incomplete') link.setAttribute('title', `[미완] ${book.title} (${presentation.score}%)`);
         else if (book.type === 'complete') link.setAttribute('title', `[완결] ${book.title} (${presentation.score}%)`);
     } else {
-        removeBadge(link, titleStyleTarget);
+        removeBadge(link, titleStyleTarget, !!newBadgeHTML);
     }
 
     // 뱃지 지울 때 직계 요소(:scope >)만 탐색하여 부모/자식 뱃지를 서로 오해하는 것을 방지
@@ -3500,8 +3499,7 @@ function applyStyleToDetailElement(el) {
         } else {
             const titleParts = getResolvedTitleMatchParts(resolvedTitle);
             
-            const siteResMatch = originalText.match(/(\d{3,4})\s*p(?:x)?/i);
-            const siteRes = siteResMatch ? parseInt(siteResMatch[1], 10) : 0;
+            const siteRes = BookMatchUI.getSiteResolution(originalText);
             
             const siteVol = getBookVolume(originalText);
 
@@ -3534,11 +3532,10 @@ function applyStyleToDetailElement(el) {
     const { titleParts, siteRes, siteVol } = el._bmDetailData;
     const match = findMatchingBook(titleParts, el._bmDetailData.correctionBookId);
     const book = match.book;
-    const maxScore = match.maxScore;
     el._bmDetailData.matchCandidates = match.candidates || [];
     el._bmDetailData.matchedBookId = book ? book.id : null;
     
-    const presentation = BookMatchUI.getPresentation(book, siteRes, siteVol, maxScore, true);
+    const presentation = BookMatchUI.getMatchPresentation(match, siteRes, siteVol, true);
     const badgeStyle = presentation.style;
     const newBadgeHTML = presentation.html;
 
@@ -3548,7 +3545,7 @@ function applyStyleToDetailElement(el) {
         Object.entries(presentation.titleStyles).forEach(([property, value]) => el.style.setProperty(property, value, 'important'));
     } else {
         el.setAttribute('title', '추출된 책 제목: ' + el._bmDetailData.pureTitle);
-        removeBadge(el);
+        removeBadge(el, el, !!newBadgeHTML);
     }
 
     // 직계 자손(:scope >)만 탐색하도록 교체! (엄한 자식 뱃지를 지우는 대참사 방지)

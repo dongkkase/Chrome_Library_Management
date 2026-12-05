@@ -7,6 +7,7 @@ const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 const common = fs.readFileSync(path.join(root, 'common.js'), 'utf8');
 const content = fs.readFileSync(path.join(root, 'content.js'), 'utf8');
+const ui = vm.runInNewContext(common + fs.readFileSync(path.join(root, 'book-ui.js'), 'utf8') + '\nBookMatchUI;');
 
 function extractFunction(name) {
     const match = new RegExp(`function ${name}\\(`).exec(content);
@@ -77,6 +78,31 @@ test('분류 없는 게시물은 같은 제목의 만화와 EPUB 중 하나를 �
     assert.equal(api.find('별빛 도서관', 'comic').book.id, 1);
     assert.equal(api.find('별빛 도서관', 'epub').book.id, 2);
     assert.equal(api.find('별빛 도서관', 'pdf').book, null);
+});
+
+test('미분류 미완을 다른 분류로 등록해도 후보 배지를 유지하고 갱신과 삭제를 반영한다', () => {
+    const title = '악역 영애는 미움받는 귀족을 사랑한다';
+    const rawTitle = `${title} 1-3 [1080px]`;
+    const original = { id: 1, title, categoryId: 'uncategorized', type: 'incomplete', resolution: '1748px,1080px', lastVol: '2' };
+    const api = createHarness([original]);
+    const presentation = () => ui.getMatchPresentation(api.resolved(rawTitle), 1080, 3);
+    assert.match(presentation().html, /2권/);
+    const added = { title, categoryId: 'comic', type: 'incomplete', resolution: '1080px', lastVol: '3' };
+    api.upsert(added, true);
+    assert.match(presentation().html, /등록 후보 2개/);
+    assert.match(presentation().html, /미완/);
+    api.upsert({ ...added, id: 2 });
+    assert.equal(api.books().length, 2);
+    assert.equal(api.resolved(rawTitle).book, null);
+    assert.match(presentation().html, /3권/);
+    api.upsert({ ...added, id: 2, lastVol: '4', missingVols: [2] });
+    assert.match(presentation().html, /4권/);
+    assert.match(presentation().html, /누락:2/);
+    assert.ok(api.books().every(book => book.type === 'incomplete'));
+    api.remove({ id: 2 });
+    assert.equal(api.resolved(rawTitle).book.id, 1);
+    assert.doesNotMatch(presentation().html, /등록 후보/);
+    assert.match(presentation().html, /2권/);
 });
 
 test('등록 분류가 다르면 기존 매칭 ID를 사용하지 않으며 명시적인 대상 선택은 지원한다', () => {

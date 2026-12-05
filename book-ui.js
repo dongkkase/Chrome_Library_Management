@@ -12,6 +12,7 @@ const BookMatchUI = (() => {
     }
 
     function matchScoreHtml(score, light = false) {
+        if (score === null) return '';
         if (score < 100) {
             return `<span class="bm-match-score bm-match-score--partial" style="color:#5f3b00; background:#fff3bf; border:1px solid #e67700; font-size:10px; font-weight:800; padding:1px 4px; border-radius:3px; margin-left:4px; vertical-align:middle; display:inline-block; line-height:1.15; white-space:nowrap; box-shadow:0 1px 2px rgba(0,0,0,0.12);" title="유사 매칭 ${score}%: 등록된 책 제목을 확인하세요">유사 ${score}%</span>`;
         }
@@ -19,11 +20,22 @@ const BookMatchUI = (() => {
         return `<span class="bm-match-score bm-match-score--exact" style="color:${textColor}; font-size:10px; margin-left:4px;" title="일치율: ${score}%">(${score}%)</span>`;
     }
 
+    function getHighestResolution(value) {
+        const values = String(value || '').normalize('NFKC').match(/(?<!\d)\d{3,4}(?!\d)/g) || [];
+        return values.reduce((highest, number) => Math.max(highest, Number(number)), 0);
+    }
+
+    function getSiteResolution(title) {
+        const values = String(title || '').normalize('NFKC')
+            .match(/(?<!\d)(?:\d{3,4}\s*[,./·]\s*)*\d{3,4}\s*p(?:x)?\b/gi) || [];
+        return getHighestResolution(values.join(','));
+    }
+
     function getUpgrades(book, siteRes, siteVol) {
-        const regRes = parseInt(String(book?.resolution || '').replace(/[^0-9]/g, ''), 10) || 0;
+        const regRes = getHighestResolution(book?.resolution);
         const regVol = parseInt(book?.lastVol, 10) || 0;
         return {
-            resolution: siteRes > regRes && regRes > 0,
+            resolution: getHighestResolution(siteRes) > regRes && regRes > 0,
             volume: siteVol > regVol && regVol > 0
         };
     }
@@ -41,7 +53,7 @@ const BookMatchUI = (() => {
     }
 
     function getPresentation(book, siteRes, siteVol, maxScore = 100, detail = false) {
-        const result = { html: '', style: '', titleStyles: {}, score: displayMatchScore(maxScore) };
+        const result = { html: '', style: '', titleStyles: {}, score: maxScore === null ? null : displayMatchScore(maxScore) };
         if (!book || !['exclude', 'incomplete', 'complete'].includes(book.type)) return result;
         const upgrades = getUpgrades(book, siteRes, siteVol);
         const hasUpgrade = upgrades.resolution || upgrades.volume;
@@ -80,6 +92,27 @@ const BookMatchUI = (() => {
             : book.type === 'incomplete' || hasUpgrade ? '#ffffff' : '#0056b3';
         result.html = `<span class="bm-book-category" style="color:${categoryColor};">${escapeHtml(categoryLabel)}</span>${result.html}`;
         return result;
+    }
+
+    function getMatchPresentation(match, siteRes, siteVol, detail = false) {
+        if (!match.ambiguous) return getPresentation(match.book, siteRes, siteVol, match.maxScore, detail);
+
+        const typeLabels = { incomplete: '미완', complete: '완결', exclude: '제외' };
+        const candidates = (match.candidates || []).map(book => {
+            const presentation = getPresentation(book, siteRes, siteVol, null, detail);
+            if (!presentation.html) return '';
+            const upgrades = getUpgrades(book, siteRes, siteVol);
+            const color = book.type === 'exclude' ? '#495057'
+                : book.type === 'incomplete' || upgrades.resolution || upgrades.volume ? '#ffffff' : '#0056b3';
+            return `<span class="bm-match-candidate" title="${escapeHtml(book.title)}" style="${presentation.style} margin:0; color:${color};">${typeLabels[book.type]} · ${presentation.html}</span>`;
+        }).filter(Boolean);
+        return {
+            html: candidates.length
+                ? `<span style="color:#495057; font-weight:600;">등록 후보 ${candidates.length}개</span>${candidates.join('')}` : '',
+            style: `display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; max-width:100%; vertical-align:middle; margin-left:${detail ? 8 : 6}px; font-size:${detail ? 11 : 10}px;`,
+            titleStyles: {},
+            score: null
+        };
     }
 
     // 사이트의 태그·버튼 규칙보다 우선하되 모션과 표시 상태는 별도로 제어한다.
@@ -324,5 +357,5 @@ const BookMatchUI = (() => {
             </div>`;
     }
 
-    return { getPresentation, getUpgrades, shouldHidePost, displayMatchScore, matchScoreHtml, createHidePanel, setHidePanelCollapsed, setHidePanelMatchingEnabled, quickActionsStyle, quickButtonStyle, quickButtons, getQuickPreferences, getQuickSettingsSignature, renderQuickButtonContent, missingPopoverStyle, missingPopoverHtml };
+    return { getPresentation, getMatchPresentation, getSiteResolution, getUpgrades, shouldHidePost, displayMatchScore, matchScoreHtml, createHidePanel, setHidePanelCollapsed, setHidePanelMatchingEnabled, quickActionsStyle, quickButtonStyle, quickButtons, getQuickPreferences, getQuickSettingsSignature, renderQuickButtonContent, missingPopoverStyle, missingPopoverHtml };
 })();
