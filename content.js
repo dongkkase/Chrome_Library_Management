@@ -151,7 +151,7 @@ const PRE_DEFINED_SITES = [
     thumbSelector: "img", 
     excludeThumbSelector: ".board-thumbnail",
     hideSelector: "tr",
-    allowedDLs: ["giga", "gofile", "transfer", "buzzheavier"],
+    allowedDLs: ["giga", "gofile", "transfer", "buzzheavier", "kio"],
     autoConfirmKeywords: ["포인트", "열람"], 
     boardFilter: /[?&]bo_table=D2002|D2003(?:&|#|$)/i,
     boardFilter2: /[?&]bo_table=(?:D1007|D1104|D1103|D1201|D1102|D1101|D1011|D2001|D1106)(?:&|#|$)/i,
@@ -287,7 +287,7 @@ const PRE_DEFINED_SITES = [
         const rowText = link.closest('tr')?.textContent || '';
         return /번역|(^|[^a-z])ai(?=$|[^a-z])/i.test(rowText);
     },
-    allowedDLs: ["giga", "gofile", "transfer", "buzzheavier"],
+    allowedDLs: ["giga", "gofile", "transfer", "buzzheavier", "kio"],
     autoConfirmKeywords: ["포인트", "열람"], 
     boardFilter: /[?&]bo_table=D2002|D2003(?:&|#|$)/i,
     boardFilter2: /[?&]bo_table=(?:D1007|D1104|D1103|D1201|D1102|D1101|D1011|D2001|D1106)(?:&|#|$)/i,
@@ -416,7 +416,7 @@ const PRE_DEFINED_SITES = [
     selector: "#data_list",
     thumbSelector: "img", 
     excludeThumbSelector: ".thumbnail",
-    allowedDLs: ["giga", "gofile", "transfer", "buzzheavier"],
+    allowedDLs: ["giga", "gofile", "transfer", "buzzheavier", "kio"],
     autoConfirmKeywords: ["포인트", "열람"], 
     
     getHighResUrlAsync: async (thumb) => {
@@ -454,7 +454,7 @@ const PRE_DEFINED_SITES = [
     detailSelector: ".cw-article-header > h1",
     hideSelector: ".cw-board-item",
     translationDetector: link => /번역/.test((link.closest('.cw-board-item') || link).getAttribute('data-attributes') || ''),
-    allowedDLs: ["giga", "gofile", "transfer", "buzzheavier"],
+    allowedDLs: ["giga", "gofile", "transfer", "buzzheavier", "kio"],
     autoConfirmKeywords: ["자료 이용권을 받을까요?"], 
     boardFilter: new RegExp([
         '[?&]bo_table=(?:sub_manga|manga_jic|joy_new|joy_mh|joy_lv|joy_rofan|books|joy_fan|joy_ai|19novel|joy_bell|joy_fan_request)(?:&|#|$)',
@@ -509,7 +509,7 @@ const PRE_DEFINED_SITES = [
 
         // a 태그가 새로 생성되었다면, 확실한 배열 값을 직접 주입하여 즉시 다운로드 버튼 생성
         if (isModified && typeof injectDirectDownloadButtons === 'function') {
-            injectDirectDownloadButtons(["giga", "gofile", "transfer", "buzzheavier"]);
+            injectDirectDownloadButtons(["giga", "gofile", "transfer", "buzzheavier", "kio"]);
         }
 
     }
@@ -519,7 +519,7 @@ const PRE_DEFINED_SITES = [
     selector: "#gall_ul .bo_tit, .tbl_head01 .bo_tit",
     hideSelector: "li",
     autoConfirmKeywords: ["링크", "발급"], 
-    allowedDLs: ["giga", "gofile", "hk", "buzzheavier"],
+    allowedDLs: ["giga", "gofile", "hk", "buzzheavier", "kio"],
     customCss: `
         .bm-quick-actions.list-actions {
             display: flex !important;
@@ -1205,7 +1205,7 @@ function applyDataSettings(data) {
         if (!isBoardFilter2Matched) globalBoardJS2 = null;
     } else if (matchedUserSite) {
         isTargetSite = true;
-        globalAllowedDLs = ["giga", "gofile", "buzzheavier"];
+        globalAllowedDLs = ["giga", "gofile", "buzzheavier", "kio"];
         globalTargetSelector = 'a'; 
         globalHideSelector = matchedUserSite.hideSelector || 'tr, li, .list-item';
         globalCustomCss = matchedUserSite.customCss || '';
@@ -2321,19 +2321,20 @@ function normalizeBuzzheavierShareUrl(value) {
 function injectDirectDownloadButtons(allowedDLs) {
     if (!allowedDLs || allowedDLs.length === 0) return;
 
-    let regexParts = [];
-    if (allowedDLs.includes('giga')) regexParts.push('gigafile\\.(?:nu|jp)|xgf\\.nu');
-    if (allowedDLs.includes('gofile')) regexParts.push('gofile\\.io');
-    if (allowedDLs.includes('hk')) regexParts.push('hellkdis\\.net\\/s\\/|hellkaiv\\.net\\/s\\/');
-    if (allowedDLs.includes('transfer')) regexParts.push('transfer\\.it\\/s\\/|transfer\\.it\\/t\\/'); 
-    if (allowedDLs.includes('buzzheavier')) regexParts.push('buzzheavier\\.com(?::(?:80|443))?\\/');
+    const regexParts = [];
+    function addPlatform(key, type, pattern) {
+        if (allowedDLs.includes(key)) regexParts.push(`(?<${type}>${pattern.source})`);
+    }
+    addPlatform('giga', 'GIGAFILE', /gigafile\.(?:nu|jp)|xgf\.nu/);
+    addPlatform('gofile', 'GOFILE', /gofile\.io/);
+    addPlatform('hk', 'HELLKDIS', /(?:hellkdis|hellkaiv)\.net\/s\//);
+    addPlatform('transfer', 'TRANSFERIT', /transfer\.it\/[st]\//);
+    addPlatform('buzzheavier', 'BUZZHEAVIER', /buzzheavier\.com(?::(?:80|443))?\//);
+    addPlatform('kio', 'KIO', /kio\.ac(?::(?:80|443))?\/c\//);
 
     if (regexParts.length === 0) return;
     
-    let regexStr = "(https?:\\/\\/(?:[a-zA-Z0-9-]+\\.)?(?:";
-    regexStr += regexParts.join('|');
-    regexStr += ")[^\\s\"'<>]+)";
-    const targetRegex = new RegExp(regexStr, "i");
+    const targetRegex = new RegExp(`https?://(?:[a-z0-9-]+\\.)?(?:${regexParts.join('|')})[^\\s"'<>]+`, 'i');
 
     function extractTargetBookTitle(element) {
         let hasTranslation = false;
@@ -2403,9 +2404,18 @@ function injectDirectDownloadButtons(allowedDLs) {
         return "";
     }
 
-function createButton(insertAfterElement, url, pw, targetType, bookTitle, hasTranslation, sourceTitleText) {
+    function createButton(insertAfterElement, url, pw, targetType, bookTitle, hasTranslation, sourceTitleText) {
         if (insertAfterElement.nextElementSibling && insertAfterElement.nextElementSibling.classList.contains('auto-dl-btn')) return;
-        
+
+        const waitsForResponse = targetType === 'BUZZHEAVIER' || targetType === 'KIO';
+        const platformName = {
+            BUZZHEAVIER: 'Buzzheavier',
+            KIO: 'Kiosk',
+            GOFILE: 'Gofile',
+            HELLKDIS: 'Hellkdis',
+            TRANSFERIT: 'Transfer.it',
+            GIGAFILE: 'Gigafile'
+        }[targetType];
         const autoBtn = document.createElement('a');
         autoBtn.href = "#";
         autoBtn.className = "auto-dl-btn";
@@ -2438,7 +2448,6 @@ function createButton(insertAfterElement, url, pw, targetType, bookTitle, hasTra
             autoBtn.style.backgroundColor = "#6c757d";
             autoBtn.style.pointerEvents = "none";
             
-            const platformName = targetType === 'BUZZHEAVIER' ? 'Buzzheavier' : (targetType === 'GOFILE' ? 'Gofile' : (targetType === 'HELLKDIS' ? 'Hellkdis' : (targetType === 'TRANSFERIT' ? 'Transfer.it' : 'Gigafile')));
             showInfoToast(`🚀 ${platformName} 서버로 직접 다운로드를 요청합니다...`);
             
             try {
@@ -2479,7 +2488,7 @@ function createButton(insertAfterElement, url, pw, targetType, bookTitle, hasTra
                         downloadFolder: downloadFolder,
                         bookId: downloadBook?.id ?? null
                     };
-                    if (targetType === 'BUZZHEAVIER') requestRuntimeResponse(downloadRequest, restoreButton);
+                    if (waitsForResponse) requestRuntimeResponse(downloadRequest, restoreButton);
                     else sendRuntimeMessage(downloadRequest);
                     if (isShortcutDownload) {
                         requestRuntimeResponse({
@@ -2507,42 +2516,37 @@ function createButton(insertAfterElement, url, pw, targetType, bookTitle, hasTra
                 }
             } catch (err) {
                 showInfoToast("⚠️ 확장프로그램이 새로고침 되었습니다. 현재 페이지를 새로고침(F5) 해주세요!", true);
-                if (targetType === 'BUZZHEAVIER') restoreButton();
+                if (waitsForResponse) restoreButton();
             }
 
-            if (targetType !== 'BUZZHEAVIER') setTimeout(restoreButton, 50000);
+            if (!waitsForResponse) setTimeout(restoreButton, 50000);
         };
         insertAfterElement.insertAdjacentElement('afterend', autoBtn);
+    }
+
+    function addDownloadButton(element, url, fallbackText) {
+        let match = typeof url === 'string' && url.match(targetRegex);
+        if (!match) {
+            match = fallbackText?.match(targetRegex);
+            if (!match) return;
+            url = match[0];
+        }
+
+        const targetType = Object.keys(match.groups).find(type => match.groups[type]);
+        if (targetType === 'KIO') url = normalizeKioShareUrl(url);
+        if (targetType === 'BUZZHEAVIER') url = normalizeBuzzheavierShareUrl(url);
+        if (!url) return;
+
+        const password = targetType === 'KIO' ? '' : extractPassword(element);
+        const { title, hasTranslation, sourceText } = extractTargetBookTitle(element);
+        createButton(element, url, password, targetType, title, hasTranslation, sourceText);
     }
 
     document.querySelectorAll('a').forEach(link => {
         if (link.nextElementSibling && link.nextElementSibling.classList.contains('auto-dl-btn')) return;
         if (link.classList.contains('auto-dl-btn')) return;
         if (link.children.length > 2 || link.querySelector('img')) return;
-
-        let url = "";
-        if (link.href && targetRegex.test(link.href)) url = link.href;
-        else {
-            let textMatch = (link.textContent || "").match(targetRegex);
-            if (textMatch) url = textMatch[1];
-        }
-
-        if (url) {
-            let targetType = "";
-            const buzzheavierUrl = allowedDLs.includes('buzzheavier') ? normalizeBuzzheavierShareUrl(url) : '';
-            let isHk = url.includes('hellkdis.net/s/') || url.includes('hellkaiv.net/s/');
-            if (buzzheavierUrl) { targetType = 'BUZZHEAVIER'; url = buzzheavierUrl; }
-            else if (allowedDLs.includes('hk') && isHk) targetType = "HELLKDIS";
-            else if (allowedDLs.includes('gofile') && url.includes('gofile.io')) targetType = "GOFILE";
-            else if (allowedDLs.includes('giga') && (url.includes('gigafile') || url.includes('xgf'))) targetType = "GIGAFILE";
-            else if (allowedDLs.includes('transfer') && url.includes('transfer.it')) targetType = "TRANSFERIT"; 
-
-            if(targetType){
-                let pw = extractPassword(link);
-                let extracted = extractTargetBookTitle(link);
-                createButton(link, url, pw, targetType, extracted.title, extracted.hasTranslation, extracted.sourceText);
-            }
-        }
+        addDownloadButton(link, link.href, link.textContent);
     });
 
     const specialBtns = Array.from(document.querySelectorAll('a, button, span, div')).filter(el => {
@@ -2560,32 +2564,10 @@ function createButton(insertAfterElement, url, pw, targetType, bookTitle, hasTra
         let container = btn.closest('.bsx-body, tr, li, td, p, div') || btn.parentElement;
         if (!container) return;
 
-        let url = "";
-        let allInputs = Array.from(container.querySelectorAll('input'));
-        let foundInput = allInputs.find(i => targetRegex.test(i.value) || (i.getAttribute('value') && targetRegex.test(i.getAttribute('value'))));
-        
-        if (foundInput) url = foundInput.value || foundInput.getAttribute('value');
-        else {
-            let textMatch = container.textContent.match(targetRegex);
-            if (textMatch) url = textMatch[1];
-        }
-
-        if (url) {
-            let targetType = "";
-            const buzzheavierUrl = allowedDLs.includes('buzzheavier') ? normalizeBuzzheavierShareUrl(url) : '';
-            let isHk = url.includes('hellkdis.net/s/') || url.includes('hellkaiv.net/s/');
-            if (buzzheavierUrl) { targetType = 'BUZZHEAVIER'; url = buzzheavierUrl; }
-            else if (allowedDLs.includes('hk') && isHk) targetType = "HELLKDIS";
-            else if (allowedDLs.includes('gofile') && url.includes('gofile.io')) targetType = "GOFILE";
-            else if (allowedDLs.includes('giga') && (url.includes('gigafile') || url.includes('xgf'))) targetType = "GIGAFILE";
-            else if (allowedDLs.includes('transfer') && url.includes('transfer.it')) targetType = "TRANSFERIT";
-
-            if(targetType){
-                let pw = extractPassword(btn);
-                let extracted = extractTargetBookTitle(btn);
-                createButton(btn, url, pw, targetType, extracted.title, extracted.hasTranslation, extracted.sourceText);
-            }
-        }
+        const inputUrl = Array.from(container.querySelectorAll('input'))
+            .flatMap(item => [item.value, item.getAttribute('value')])
+            .find(value => targetRegex.test(value));
+        addDownloadButton(btn, inputUrl, container.textContent);
     });
 }
 

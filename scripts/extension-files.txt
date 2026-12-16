@@ -8,6 +8,7 @@ google-sync.js
 google-sync-ui.js
 download-book-update.js
 buzzheavier-download.js
+kio-download.js
 file-backup.js
 file-backup-ui.js
 file-backup-offscreen.html

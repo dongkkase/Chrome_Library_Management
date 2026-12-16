@@ -358,7 +358,7 @@ test('일반 클릭은 바로 다운로드하고 단축키는 갱신 응답 이�
 });
 
 test('미등록 신권의 첫 다운로드부터 미완 폴더명과 새 도서 ID를 적용한다', () => {
-    for (const targetType of ['GIGAFILE', 'GOFILE', 'TRANSFERIT', 'BUZZHEAVIER']) {
+    for (const targetType of ['GIGAFILE', 'GOFILE', 'TRANSFERIT', 'BUZZHEAVIER', 'KIO']) {
         const harness = createDownloadButtonHarness(null, '예시 도서 9권', targetType);
         harness.click();
         const savedBook = { ...update(null, '예시 도서 9권'), id: 42 };
@@ -454,14 +454,14 @@ test('Buzzheavier 공유 주소는 정확한 호스트와 12자리 ID만 받아 
     ]) assert.equal(normalize(url), '', url);
 });
 
-function createDirectDownloadRoutingHarness(url, mode, allowedDLs = ['buzzheavier']) {
+function createDirectDownloadRoutingHarness(url, mode, allowedDLs = ['buzzheavier'], surroundingText = '예시 도서 9권') {
     const buttons = [];
     const messages = [];
     const toasts = [];
     let downloadResponse;
     const input = { value: url, getAttribute: () => url };
     const container = {
-        textContent: mode === 'special-text' ? `예시 도서 9권 ${url}` : '예시 도서 9권',
+        textContent: mode === 'special-text' ? `${surroundingText} ${url}` : surroundingText,
         parentElement: null,
         querySelectorAll: () => mode === 'input' ? [input] : []
     };
@@ -506,6 +506,7 @@ function createDirectDownloadRoutingHarness(url, mode, allowedDLs = ['buzzheavie
         setTimeout() {}
     };
     const inject = vm.runInNewContext([
+        extract('common.js', 'normalizeKioShareUrl'),
         extract('content.js', 'normalizeBuzzheavierShareUrl'),
         extract('content.js', 'sanitizeDownloadFolderSegment'),
         extract('content.js', 'buildDownloadFolder'),
@@ -535,14 +536,51 @@ test('Buzzheavier 링크·표시 텍스트·발급 입력란에서 같은 다운
     }
 });
 
-test('Buzzheavier 응답을 받으면 성공·오류·확인 요청 뒤 바로 버튼을 다시 사용할 수 있다', () => {
-    for (const response of [{ ok: true }, { ok: false, code: 'verification-required' }, null]) {
-        const harness = createDirectDownloadRoutingHarness('https://buzzheavier.com/pk6ep0d4zf24', 'anchor');
+const kioShareUrl = 'https://kio.ac/c/aBCdefGHIjklMNOpQrs_1-';
+
+test('Kiosk 링크와 표시 텍스트, 발급 입력란에서 공유 주소를 정리하고 주변 비밀번호는 보내지 않는다', () => {
+    for (const mode of ['anchor', 'label', 'input', 'special-text']) {
+        const harness = createDirectDownloadRoutingHarness('http://KIO.AC:80/c/aBCdefGHIjklMNOpQrs_1-/?source=gofile.io#download',
+            mode, ['giga', 'gofile', 'transfer', 'buzzheavier', 'kio'], '예시 도서 9권 비밀번호: unrelated');
+        assert.equal(harness.buttons.length, 1, mode);
+        assert.equal(harness.buttons[0].dataset.downloadUrl, kioShareUrl, mode);
         harness.click();
-        assert.equal(harness.buttons[0].style.pointerEvents, 'none');
-        harness.respond(response);
-        assert.equal(harness.buttons[0].style.pointerEvents, 'auto');
-        assert.match(harness.buttons[0].innerHTML, /바로다운로드/);
+        assert.equal(harness.messages.length, 1, mode);
+        assert.equal(harness.messages[0].action, 'DOWNLOAD_KIO', mode);
+        assert.equal(harness.messages[0].url, kioShareUrl, mode);
+        assert.equal(harness.messages[0].password, '', mode);
+        assert.equal(harness.messages[0].downloadFolder, '만화/(미완)예시 도서', mode);
+        assert.match(harness.toasts[0], /Kiosk/, mode);
+    }
+});
+
+test('Kiosk 비허용·유사 도메인·잘못된 공유 ID 및 경로에는 버튼을 만들지 않는다', () => {
+    for (const mode of ['anchor', 'label', 'input', 'special-text']) {
+        assert.equal(createDirectDownloadRoutingHarness(kioShareUrl, mode, ['gofile']).buttons.length, 0, mode);
+        for (const url of [
+            kioShareUrl.replace('kio.ac', 'kio.ac.example.org'),
+            kioShareUrl.replace('kio.ac', 'files.kio.ac'),
+            kioShareUrl.replace('kio.ac', 'user@kio.ac'),
+            kioShareUrl.replace('kio.ac', 'kio.ac:8443'),
+            kioShareUrl.replace('/c/', '/d/'),
+            kioShareUrl.replace('/c/a', '/c/e'),
+            kioShareUrl.slice(0, -1),
+            `${kioShareUrl}x`,
+            `${kioShareUrl}/extra?source=gofile.io`
+        ]) assert.equal(createDirectDownloadRoutingHarness(url, mode, ['kio', 'gofile']).buttons.length, 0, `${mode}: ${url}`);
+    }
+});
+
+test('Buzzheavier와 Kiosk 응답을 받으면 성공·오류·확인 요청 뒤 바로 버튼을 다시 사용할 수 있다', () => {
+    for (const url of ['https://buzzheavier.com/pk6ep0d4zf24', kioShareUrl]) {
+        for (const response of [{ ok: true }, { ok: false, code: 'verification-required' }, null]) {
+            const harness = createDirectDownloadRoutingHarness(url, 'anchor', ['buzzheavier', 'kio']);
+            harness.click();
+            assert.equal(harness.buttons[0].style.pointerEvents, 'none');
+            harness.respond(response);
+            assert.equal(harness.buttons[0].style.pointerEvents, 'auto');
+            assert.match(harness.buttons[0].innerHTML, /바로다운로드/);
+        }
     }
 });
 
@@ -559,7 +597,7 @@ test('Buzzheavier 비허용·유사 도메인·잘못된 경로에는 다운로�
     }
 });
 
-test('Buzzheavier를 함께 허용해도 기존 호스트의 링크·발급 입력란 라우팅을 유지한다', () => {
+test('Buzzheavier와 Kiosk를 함께 허용해도 기존 호스트의 링크·발급 입력란 라우팅을 유지한다', () => {
     for (const mode of ['anchor', 'input']) {
         for (const [url, action] of [
             ['https://10.gigafile.nu/1234-example', 'DOWNLOAD_GIGAFILE'],
@@ -567,7 +605,7 @@ test('Buzzheavier를 함께 허용해도 기존 호스트의 링크·발급 입�
             ['https://transfer.it/s/example', 'DOWNLOAD_TRANSFERIT'],
             ['https://hellkdis.net/s/example', 'OPEN_HELLKDIS_WITH_PW']
         ]) {
-            const harness = createDirectDownloadRoutingHarness(url, mode, ['giga', 'gofile', 'transfer', 'hk', 'buzzheavier']);
+            const harness = createDirectDownloadRoutingHarness(url, mode, ['giga', 'gofile', 'transfer', 'hk', 'buzzheavier', 'kio']);
             assert.equal(harness.buttons.length, 1, `${mode}: ${url}`);
             harness.click();
             assert.equal(harness.messages[0].action, action, `${mode}: ${url}`);
@@ -575,7 +613,7 @@ test('Buzzheavier를 함께 허용해도 기존 호스트의 링크·발급 입�
     }
 });
 
-test('기존 다운로드 지원 사이트와 동적 링크·사용자 추가 사이트에 Buzzheavier를 허용한다', () => {
+test('기존 다운로드 지원 사이트와 동적 링크·사용자 추가 사이트에 Buzzheavier와 Kiosk를 허용한다', () => {
     const source = sources['content.js'];
     const start = source.indexOf('const PRE_DEFINED_SITES = [');
     const end = source.indexOf('\n];', start) + 3;
@@ -587,11 +625,14 @@ test('기존 다운로드 지원 사이트와 동적 링크·사용자 추가 �
         document: { querySelectorAll: () => [{ closest: () => material }] },
         injectDirectDownloadButtons: allowed => calls.push(allowed)
     });
-    for (const site of sites.filter(site => site.allowedDLs.length)) assert.ok(site.allowedDLs.includes('buzzheavier'), site.url);
     sites.find(site => site.url === 'chating.wiki').customJS();
     assert.equal(calls.length, 1);
-    assert.ok(calls[0].includes('buzzheavier'));
     const defaults = source.match(/else if \(matchedUserSite\) \{[\s\S]*?globalAllowedDLs = (\[[^\]]+\]);/);
     assert.ok(defaults);
-    assert.ok(vm.runInNewContext(defaults[1]).includes('buzzheavier'));
+    const userSiteDefaults = vm.runInNewContext(defaults[1]);
+    for (const key of ['buzzheavier', 'kio']) {
+        for (const site of sites.filter(site => site.allowedDLs.length)) assert.ok(site.allowedDLs.includes(key), site.url);
+        assert.ok(calls[0].includes(key));
+        assert.ok(userSiteDefaults.includes(key));
+    }
 });

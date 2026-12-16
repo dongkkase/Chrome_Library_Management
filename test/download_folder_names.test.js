@@ -102,6 +102,7 @@ test('다운로드 파일명 제안은 정리된 폴더를 사용하고 파일�
         dynamicFolderListener;
     `, {
         downloadTitlesMap: { 42: '만화./예시 도서...' },
+        pendingDownloadFolders: new Map(),
         expectedDownloadFolder: '(미완)다른 도서. ',
         FileBackup: { isBackupDownload: item => item.url?.startsWith('blob:chrome-extension://test/') },
         chrome: { storage: { local: { get: (_defaults, callback) => callback({ autoFolder: true }) } } }

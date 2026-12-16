@@ -1,9 +1,9 @@
-importScripts('dexie.min.js', 'db.js', 'common.js', 'download-book-update.js', 'buzzheavier-download.js', 'google-drive.js', 'google-sync.js', 'file-backup.js');
+importScripts('dexie.min.js', 'db.js', 'common.js', 'download-book-update.js', 'buzzheavier-download.js', 'kio-download.js', 'google-drive.js', 'google-sync.js', 'file-backup.js');
 
 const rightClickedContexts = new Map();
 const RIGHT_CLICK_CONTEXT_MAX_AGE_MS = 30 * 1000;
 let downloadTitlesMap = {}; // 다운로드 ID와 폴더 경로 매핑
-let urlToTitleMap = {};
+const pendingDownloadFolders = new Map();
 let gofileAuthLock = null;
 
 function sanitizeDownloadFolderSegment(segment) {
@@ -433,7 +433,7 @@ function waitForBuzzheavierTabReady(tabId, timeoutMs = 20000) {
     });
 }
 
-function startBuzzheavierDownload(url, folder) {
+function startDirectDownload(url, folder) {
     return new Promise((resolve, reject) => {
         chrome.downloads.download({ url, conflictAction: 'uniquify' }, downloadId => {
             const error = chrome.runtime.lastError;
@@ -449,6 +449,32 @@ function startBuzzheavierDownload(url, folder) {
             resolve(downloadId);
         });
     });
+}
+
+async function handleKioDownload(message, sender) {
+    const tabId = sender?.tab?.id;
+    try {
+        const result = await KioDownload.resolve(message.url);
+        if (result.pageUrl) {
+            await chrome.tabs.create({ url: result.pageUrl, active: true });
+            sendTabMessage(tabId, { action: 'SHOW_INFO_TOAST', msg: result.reason });
+            return { ok: false, code: 'manual-download', error: result.reason };
+        }
+        const folder = message.downloadFolder || message.title;
+        if (folder) {
+            enableDownloadFolderListener();
+            // Chrome이 다운로드 ID를 반환하기 전에 파일명을 요청할 수도 있다.
+            pendingDownloadFolders.set(result.url, folder);
+        }
+        const downloadId = await startDirectDownload(result.url, folder)
+            .finally(() => pendingDownloadFolders.delete(result.url));
+        sendTabMessage(tabId, { action: 'SHOW_INFO_TOAST', msg: 'Kiosk 다운로드가 시작되었습니다.' });
+        return { ok: true, downloadId };
+    } catch (error) {
+        const msg = error instanceof KioDownload.KioError ? error.message : 'Kiosk 다운로드를 시작하지 못했습니다.';
+        sendTabMessage(tabId, { action: 'SHOW_INFO_TOAST', msg, isError: true });
+        return { ok: false, error: msg };
+    }
 }
 
 async function handleBuzzheavierDownload(message, sender) {
@@ -483,7 +509,7 @@ async function handleBuzzheavierDownload(message, sender) {
             throw error;
         }
         const downloadUrl = BuzzheavierDownload.validateDownloadUrl(result.url);
-        const downloadId = await startBuzzheavierDownload(downloadUrl, message.downloadFolder || message.title);
+        const downloadId = await startDirectDownload(downloadUrl, message.downloadFolder || message.title);
         sendTabMessage(sender?.tab?.id, {
             action: 'SHOW_INFO_TOAST',
             msg: 'Buzzheavier 다운로드가 시작되었습니다.'
@@ -722,6 +748,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return true;
   }
   
+    else if (message.action === 'DOWNLOAD_KIO') {
+        handleKioDownload(message, sender).then(sendResponse);
+        return true;
+    }
+
     else if (message.action === 'DOWNLOAD_BUZZHEAVIER') {
         handleBuzzheavierDownload(message, sender).then(sendResponse).catch(error => {
             sendResponse({ ok: false, error: getBookStoreErrorMessage(error) });
@@ -2041,7 +2072,7 @@ let hookFallbackTimer = null;
 
 const dynamicFolderListener = (item, suggest) => {
     if (FileBackup.isBackupDownload(item)) return false;
-    const targetPath = downloadTitlesMap[item.id] || expectedDownloadFolder;
+    const targetPath = downloadTitlesMap[item.id] || pendingDownloadFolders.get(item.url) || expectedDownloadFolder;
     const safePath = sanitizeDownloadFolderPath(targetPath);
     if (safePath) {
         chrome.storage.local.get({ autoFolder: true }, (data) => {
@@ -2058,31 +2089,33 @@ const dynamicFolderListener = (item, suggest) => {
 
 // 1. 사용자가 도서 다운로드를 지시(DOWNLOAD_*)할 때만 스위치를 ON
 chrome.runtime.onMessage.addListener((message) => {
+    // Kiosk는 파일 주소가 확인된 뒤 해당 다운로드에만 폴더를 적용한다.
+    if (message?.action === 'DOWNLOAD_KIO') return;
     const expectedFolder = message && (message.downloadFolder || message.title);
     if (message && message.action && message.action.startsWith("DOWNLOAD_") && expectedFolder) {
         expectedDownloadFolder = expectedFolder;
-        
-        // 브라우저에 리스너(훅) 물리적 장착
-        if (!chrome.downloads.onDeterminingFilename.hasListener(dynamicFolderListener)) {
-            chrome.downloads.onDeterminingFilename.addListener(dynamicFolderListener);
-        }
-        
-        // 혹시라도 네트워크 오류로 다운로드가 꼬일 경우를 대비한 안전장치 (3분 뒤 무조건 OFF)
-        if (hookFallbackTimer) clearTimeout(hookFallbackTimer);
-        hookFallbackTimer = setTimeout(() => {
-            if (chrome.downloads.onDeterminingFilename.hasListener(dynamicFolderListener)) {
-                chrome.downloads.onDeterminingFilename.removeListener(dynamicFolderListener);
-                expectedDownloadFolder = null;
-            }
-        }, 3 * 60 * 1000);
+        enableDownloadFolderListener();
     }
 });
+
+function enableDownloadFolderListener() {
+    if (!chrome.downloads.onDeterminingFilename.hasListener(dynamicFolderListener)) {
+        chrome.downloads.onDeterminingFilename.addListener(dynamicFolderListener);
+    }
+    if (hookFallbackTimer) clearTimeout(hookFallbackTimer);
+    hookFallbackTimer = setTimeout(() => {
+        if (chrome.downloads.onDeterminingFilename.hasListener(dynamicFolderListener)) {
+            chrome.downloads.onDeterminingFilename.removeListener(dynamicFolderListener);
+            expectedDownloadFolder = null;
+        }
+    }, 3 * 60 * 1000);
+}
 
 // 2. 다운로드가 끝나면 즉시 스위치를 물리적으로 OFF (VDH에게 통제권 100% 반환)
 chrome.downloads.onChanged.addListener((delta) => {
     if (FileBackup.isBackupDownloadId(delta.id)) return;
     if (delta.state && (delta.state.current === 'complete' || delta.state.current === 'interrupted')) {
-        if (Object.keys(downloadTitlesMap).length === 0) {
+        if (Object.keys(downloadTitlesMap).length === 0 && !pendingDownloadFolders.size) {
             // 진행 중인 우리 다운로드가 없다면 브라우저에서 리스너 완전 철거
             if (chrome.downloads.onDeterminingFilename.hasListener(dynamicFolderListener)) {
                 chrome.downloads.onDeterminingFilename.removeListener(dynamicFolderListener);

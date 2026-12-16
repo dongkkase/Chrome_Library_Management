@@ -23,6 +23,19 @@ function getCategorizedBookMatchKey(matchKey, categoryId) {
     return `${normalizeBookCategory(categoryId)}::${String(matchKey || '')}`;
 }
 
+function normalizeKioShareUrl(value) {
+    try {
+        const url = new URL(value);
+        if (!['http:', 'https:'].includes(url.protocol) || url.hostname !== 'kio.ac'
+            || url.username || url.password || url.port) return '';
+        // Kiosk는 128비트 ID를 22자로 표기하므로 첫 자리는 2비트만 사용한다.
+        const match = url.pathname.match(/^\/c\/([a-d][a-zA-Z0-9_-]{21})\/?$/);
+        return match ? 'https://kio.ac/c/' + match[1] : '';
+    } catch (_) {
+        return '';
+    }
+}
+
 function compareExtensionVersions(leftVersion, rightVersion) {
     const normalizeVersion = (version) => String(version || '')
         .replace(/^v/i, '')
