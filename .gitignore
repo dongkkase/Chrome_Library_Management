@@ -3,6 +3,7 @@ libmanagement.zip
 build.ps1
 build.sh
 .gitignore
+/AGENTS.md
 *.bak
 demo_site/
 memo.md
