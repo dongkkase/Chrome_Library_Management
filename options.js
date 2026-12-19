@@ -2441,16 +2441,41 @@ async function initVersionCheck() {
         if (hasNewVersion) chrome.action.setBadgeBackgroundColor({ color: "#dc3545" });
     };
 
-    const downloadGitHubUpdate = (latestVersion) => {
-        const zipUrl = `https://github.com/dongkkase/Chrome_Library_Management/releases/download/v${latestVersion}/libmanagement.zip`;
-        chrome.downloads.download({ url: zipUrl }, () => {
-            if (chrome.runtime.lastError) {
-                showStatus("업데이트 파일 다운로드에 실패했습니다.", "#dc3545");
+    const findGitHubUpdateUrl = async (version) => {
+        const baseUrl = "https://github.com/dongkkase/Chrome_Library_Management/releases/download";
+        const signal = AbortSignal.timeout(15000);
+        for (const tag of [`v${version}`, version]) {
+            const url = `${baseUrl}/${tag}/libmanagement.zip`;
+            const response = await fetch(url, { method: "HEAD", cache: "no-store", signal });
+            if (response.status === 404) continue;
+            if (!response.ok || response.headers.get("content-type")?.startsWith("text/")) {
+                throw new Error(`GitHub 업데이트 파일 응답 오류 (HTTP ${response.status})`);
+            }
+            return url;
+        }
+        return null;
+    };
+
+    const downloadGitHubUpdate = async (latestVersion) => {
+        if (updateLink.getAttribute("aria-disabled") === "true") return;
+        setControlsBusy(true);
+        showStatus(`v${latestVersion} 업데이트 파일을 확인하는 중...`);
+        try {
+            const url = await findGitHubUpdateUrl(latestVersion);
+            if (!url) {
+                showStatus(`GitHub에 v${latestVersion} 업데이트 파일이 없습니다. 잠시 후 다시 시도해 주세요.`, "#dc3545");
                 return;
             }
 
+            await chrome.downloads.download({ url });
+            showStatus(`v${latestVersion} 다운로드를 시작했습니다.`, "#28a745", 3000);
             alert(`📥 [v${latestVersion}] 업데이트 파일(.zip) 다운로드가 시작되었습니다!\n\n[수동 업데이트 방법]\n1. 다운로드된 압축 파일을 풉니다.\n2. 기존 확장프로그램 폴더에 파일들을 모두 덮어씌웁니다.\n3. 크롬 '확장프로그램 관리(chrome://extensions)' 페이지에서 [↻ 새로고침] 버튼을 누르면 적용됩니다.`);
-        });
+        } catch (error) {
+            console.log("GitHub 업데이트 다운로드 실패:", error);
+            showStatus("업데이트 파일 다운로드에 실패했습니다. 잠시 후 다시 시도해 주세요.", "#dc3545");
+        } finally {
+            setControlsBusy(false);
+        }
     };
 
     const requestStoreUpdate = async (latestVersion) => {
@@ -2512,7 +2537,7 @@ async function initVersionCheck() {
             updateLink.textContent = `📥 최신 파일 받기 (v${latestVersion})`;
             updateLink.onclick = (event) => {
                 event.preventDefault();
-                downloadGitHubUpdate(latestVersion);
+                return downloadGitHubUpdate(latestVersion);
             };
         } else if (isStoreInstall) {
             updateLink.textContent = `웹 스토어 업데이트 (v${latestVersion})`;
@@ -2555,7 +2580,8 @@ async function initVersionCheck() {
 
             if (!latestData || !latestData.latest_version) throw new Error("버전 정보가 올바르지 않습니다.");
 
-            const latestVersion = latestData.latest_version;
+            const latestVersion = String(latestData.latest_version).replace(/^v/i, '');
+            if (!/^\d+(?:\.\d+){0,3}$/.test(latestVersion)) throw new Error("버전 형식이 올바르지 않습니다.");
             const hasNewVersion = isNewerExtensionVersion(latestVersion, currentVersion);
             setNewVersionBadge(hasNewVersion);
 
