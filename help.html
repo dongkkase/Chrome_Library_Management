@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="도서 목록 매칭 매니저에서 사이트와 게시판을 등록하고 규칙을 수정하는 방법을 익혀 보세요. 샘플 게시판에서 제목 선택, 제외 영역, 보기별 요소 숨기기와 소장 매칭을 직접 확인할 수 있습니다.">
     <title>사용방법 | 도서 목록 매칭 매니저</title>
     <link rel="icon" href="icon.png">
     <link rel="stylesheet" href="category-ui.css">
@@ -14,6 +15,7 @@
     <script src="library-motion.js" defer></script>
     <script src="category-ui.js" defer></script>
     <script src="book-ui.js" defer></script>
+    <script src="site-rules.js" defer></script>
     <script src="help.js" defer></script>
     <script src="help-navigation.js" defer></script>
 </head>
@@ -28,6 +30,7 @@
             <p class="eyebrow">GUIDE</p>
             <a href="#intro">처음 시작하기</a>
             <a href="#categories">타입과 분류 이해하기</a>
+            <a href="#site-rules">사이트 및 게시판 규칙</a>
             <a href="#examples">게시판 목록 예시</a>
             <a href="#detail">상세페이지 예시</a>
             <p class="nav-group">옵션 탭별 설명</p>
@@ -46,9 +49,9 @@
                 <p class="lead">소장한 도서를 분류별로 등록하고, 수집 상태는 제외·미완·완결 타입으로 관리합니다. 게시물과 비교해 새 권수, 더 높은 해상도, 빠진 권수를 확인하는 흐름을 예시로 익혀보세요.</p>
                 <div class="hero-actions"><a class="button primary" href="#examples">예시로 체험하기 <span aria-hidden="true">→</span></a><a class="button" href="#tab-settings">옵션 설명 보기</a></div>
                 <ol class="steps">
-                    <li><span class="step-number">1</span><h2>사이트 등록</h2><p>‘사이트 및 설정’에 사용할 사이트의 도메인을 추가합니다.</p></li>
+                    <li><span class="step-number">1</span><h2><a href="#site-rules">사이트 등록</a></h2><p>게시판을 열고 ‘현재 사이트 등록’으로 제목을 선택하세요. 이미 등록한 곳은 <a href="#rule-edit">현재 사이트 수정</a>으로 규칙을 확인합니다.</p></li>
                     <li><span class="step-number">2</span><h2>소장 목록 입력</h2><p>타입과 분류를 고르고 제목·권수·해상도를 입력해 저장합니다.</p></li>
-                    <li><span class="step-number">3</span><h2>게시물과 비교</h2><p>사이트를 새로고침하고 제목 옆 배지와 UP 표시를 확인합니다.</p></li>
+                    <li><span class="step-number">3</span><h2>게시물과 비교</h2><p>미리보기에서 감지한 제목을 확인하고 저장한 뒤 제목 옆 배지와 UP 표시를 확인합니다.</p></li>
                 </ol>
             </section>
 
@@ -65,6 +68,98 @@
                     <div><dt>같은 제목을 다른 분류로</dt><dd>제목이 같아도 분류가 다르면 별도 항목으로 등록합니다. 기존 도서를 다른 분류로 옮기려면 도서 목록에서 해당 행의 분류를 바꾸고 저장하세요.</dd></div>
                     <div><dt>검색 분류는 별도 설정</dt><dd>도서 목록의 분류 필터는 등록 분류와 별도로 기억합니다. 필터를 바꾸거나 기존 도서의 분류를 수정해도 다음 등록에 사용할 분류는 바뀌지 않습니다.</dd></div>
                 </dl>
+            </section>
+
+            <section id="site-rules">
+                <div class="section-heading"><p class="eyebrow">SITE RULES</p><h2>사이트 및 게시판 규칙</h2></div>
+                <p>처음 등록할 때는 <strong>1~2단계</strong>를 따라 하세요. 이미 등록한 게시판은 <a href="#rule-edit">3단계 규칙 수정</a>부터 시작하세요. 4단계에서는 페이지 번호를 매칭에서 빼고, 5단계에서는 보기별로 작성자와 조회수를 숨깁니다.</p>
+                <div class="rule-walkthrough">
+                    <div class="rule-steps" role="group" aria-label="사이트 등록과 수정 단계">
+                        <button type="button" aria-controls="rule-register" aria-pressed="true"><span>1</span>사이트 등록</button>
+                        <button type="button" aria-controls="rule-title" aria-pressed="false"><span>2</span>제목 선택</button>
+                        <button type="button" aria-controls="rule-edit" aria-pressed="false"><span>3</span>규칙 수정</button>
+                        <button type="button" aria-controls="rule-exclude" aria-pressed="false"><span>4</span>제외 영역</button>
+                        <button type="button" aria-controls="rule-visibility" aria-pressed="false"><span>5</span>요소 숨기기</button>
+                    </div>
+                    <div class="rule-slide" id="rule-register">
+                        <h3>등록할 게시판을 먼저 여세요</h3>
+                        <p>게시물 목록이 보이는 탭에서 확장 프로그램을 엽니다. <strong>사이트 및 설정 → 사이트 및 게시판 규칙 → 현재 사이트 등록</strong>을 누르세요. 현재 주소에 맞는 규칙이 있으면 이 버튼이 <strong>현재 사이트 수정</strong>으로 바뀌고, 누르면 해당 규칙이 열립니다.</p>
+                        <button type="button" class="rule-image" data-focus-x="0.8" aria-haspopup="dialog">
+                            <img src="images/help-site-register.png" width="1000" height="690" alt="도서 소식 게시판 오른쪽의 사이트 및 설정 탭에서 현재 사이트 등록 버튼을 주황색으로 표시한 화면">
+                            <span>크게 보기</span>
+                        </button>
+                    </div>
+                    <div class="rule-slide" id="rule-title" hidden>
+                        <h3>제목 하나를 누르고 파란 테두리를 확인하세요</h3>
+                        <p>예시의 <strong>별빛 도서관 1권</strong>을 누르면 같은 형식의 제목 7개가 선택됩니다. 작성자까지 잡히면 <strong>예시로 보정</strong>을 누르고 다른 글의 제목을 지정하세요. 범위가 맞으면 <strong>저장</strong>합니다.</p>
+                        <button type="button" class="rule-image" data-focus-x="0.27" aria-haspopup="dialog">
+                            <img src="images/help-site-title.png" width="1000" height="690" loading="lazy" alt="제목 7개에만 파란 테두리가 생기고 목록 제목 미리보기에 제목 7개와 소장 매칭 3개가 표시된 화면">
+                            <span>크게 보기</span>
+                        </button>
+                    </div>
+                    <div class="rule-slide" id="rule-edit" hidden>
+                        <h3>현재 게시판에 맞는 규칙을 바로 여세요</h3>
+                        <p><strong>현재 사이트 수정</strong>을 누르면 목록에서 <strong>현재 사이트</strong>로 표시된 규칙이 열립니다. 예시 주소는 <code>/books/list</code>이므로 전체 주소보다 구체적인 <code>/books/*</code> 규칙이 열립니다. 변경 후 <strong>현재 페이지에서 테스트</strong>로 범위를 확인하고 <strong>저장</strong>하세요.</p>
+                        <button type="button" class="rule-image" data-focus-x="0.22" aria-haspopup="dialog">
+                            <img src="images/help-site-edit.png" width="1000" height="690" loading="lazy" alt="전체 주소와 /books/* 규칙 중 현재 사이트로 강조된 /books/* 항목이 현재 사이트 수정 버튼을 누르면 열리는 모습">
+                            <span>크게 보기</span>
+                        </button>
+                    </div>
+                    <div class="rule-slide" id="rule-exclude" hidden>
+                        <h3>페이지 번호만 매칭에서 빼세요</h3>
+                        <p><strong>수정 → 제외 영역 → 추가</strong>를 누르고 페이지 번호 하나를 선택하세요. 빨간 점선이 번호 묶음만 감싸고 <strong>남은 제목</strong>에 게시물 7개가 모두 포함되면 저장하세요. 번호는 화면에 그대로 남습니다.</p>
+                        <button type="button" class="rule-image" data-focus-x="0.3" aria-haspopup="dialog">
+                            <img src="images/help-site-exclude.png" width="1000" height="690" loading="lazy" alt="게시판 아래 페이지 번호에만 빨간 점선이 표시되고 남은 제목이 7개인 제외 영역 미리보기">
+                            <span>크게 보기</span>
+                        </button>
+                    </div>
+                    <div class="rule-slide" id="rule-visibility" hidden>
+                        <h3>작성자와 조회수를 목록에만 표시하세요</h3>
+                        <p><strong>수정 → 요소 숨기기 → 추가</strong>로 작성자를 고르고 <strong>숨길 요소 추가</strong>로 조회수를 고릅니다. 두 항목 모두 <strong>갤러리</strong>와 <strong>타일</strong>만 체크하세요. <strong>숨긴 모습 보기</strong>로 확인한 뒤 저장합니다.</p>
+                        <button type="button" class="rule-image" data-focus-x="0.8" aria-haspopup="dialog">
+                            <img src="images/help-site-visibility.png" width="1000" height="690" loading="lazy" alt="작성자와 조회수 열이 보라색 점선으로 선택되고 두 항목의 숨길 보기에서 목록은 해제하고 갤러리와 타일만 체크한 화면">
+                            <span>크게 보기</span>
+                        </button>
+                    </div>
+                </div>
+                <dialog id="rule-zoom" aria-labelledby="rule-zoom-title">
+                    <div class="rule-zoom-bar">
+                        <div><strong id="rule-zoom-title"></strong><small>이미지를 좌우로 스크롤할 수 있습니다.</small></div>
+                        <button type="button" class="small-button" autofocus>닫기</button>
+                    </div>
+                    <div class="rule-zoom-scroll" tabindex="0" aria-label="확대한 화면"><img width="1000" height="690" alt=""></div>
+                </dialog>
+
+                <h3 class="subheading" id="rule-practice">샘플 게시판에서 선택 범위 확인하기</h3>
+                <p>설정 항목을 누르면 예시 글 3개에서 해당 위치를 표시합니다. 항목 아래의 코드는 사이트에서 그 위치를 찾는 <strong>CSS 선택자</strong>입니다. 여기서 연습한 내용은 실제 설정에 저장되지 않습니다.</p>
+                <div class="rule-practice">
+                    <div class="rule-fields" role="group" aria-label="선택 범위를 확인할 설정 항목"></div>
+                    <div id="rule-board">
+                        <p class="rule-hint" role="status"></p>
+                        <div class="rule-list">
+                            <table id="books" aria-label="도서 소식 게시판 샘플">
+                                <thead><tr><th scope="col">표지</th><th scope="col">제목</th><th scope="col" class="writer">작성자</th><th scope="col" class="views">조회수</th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                            <div class="bottom_paging_box"><strong>1</strong><span>2</span><span>3</span><span>4</span><span>5</span><span>다음 ›</span></div>
+                        </div>
+                        <article class="rule-article" hidden>
+                            <p class="muted">도서 소식 게시판 · 상세 페이지</p>
+                            <h4 class="article-title"></h4>
+                            <p class="muted"></p>
+                            <p>책 소개와 본문은 제목 선택 범위에서 빼세요.</p>
+                            <button type="button" class="small-button">목록으로 돌아가기</button>
+                        </article>
+                    </div>
+                </div>
+                <details class="rule-code">
+                    <summary>수동 등록 예시와 공유용 JSON 샘플</summary>
+                    <p>위 게시판의 도메인은 <code>library.example.org</code>입니다. <strong>게시판 주소 규칙</strong>을 <code>/books/*</code>로 입력하면 이 경로 아래의 목록과 상세 페이지에만 적용됩니다. 주소 규칙을 비우면 사이트 전체에 적용됩니다.</p>
+                    <p>가상 사이트용 예시입니다. 실제로 사용할 때는 도메인, 경로와 선택자를 해당 게시판에 맞게 바꾸세요. <strong>사이트 규칙 공유 → 붙여넣은 규칙 가져오기</strong>로 불러올 수 있습니다. 같은 주소의 규칙을 덮어쓰는지 확인한 뒤 적용하세요.</p>
+                    <div class="rule-copy"><span role="status"></span><button type="button" class="small-button" id="copy-rule-json">샘플 JSON 복사</button></div>
+                    <pre tabindex="0" aria-label="사이트 규칙 JSON 샘플"><code id="rule-json"></code></pre>
+                </details>
+                <p class="muted">등록한 규칙은 <strong>수정 → 현재 페이지에서 테스트</strong>로 저장 전에 확인할 수 있습니다. <a href="#rule-reference">여러 제목 추가와 규칙 관리 방법 보기</a></p>
             </section>
 
             <section id="examples">
@@ -171,7 +266,7 @@
                     <div class="sample-body"><h4>게시물 본문 예시</h4><p>이번에 정리한 도서의 권수와 이미지 해상도를 제목에 기재했습니다. 제목에서 읽은 정보와 내 소장 목록을 비교한 뒤 필요한 항목을 갱신하세요.</p><p class="muted">예시에는 실제 파일이나 다운로드 링크가 없습니다.</p></div>
                 </article>
                 <div class="two-column guide-cards">
-                    <div class="card"><h3>처음 사용하는 사이트라면</h3><ol><li>실제 사이트의 도서 상세페이지를 엽니다.</li><li>책 제목 위에서 마우스 오른쪽 버튼을 누릅니다.</li><li><strong>‘이 요소를 상세페이지 제목으로 등록 (버튼 표시)’</strong>를 선택합니다.</li><li>필요하면 새로고침 후 제목 주변의 등록 버튼을 확인합니다.</li></ol><p class="muted">작품 제목 부분을 정확히 지정하면 같은 사이트의 다른 상세페이지에서도 제목을 읽는 데 사용합니다.</p></div>
+                    <div class="card"><h3>상세 제목 지정하기</h3><ol><li>도서 상세페이지를 엽니다.</li><li>작품 제목을 우클릭합니다.</li><li><strong>‘이 요소를 상세페이지 제목으로 등록 (버튼 표시)’</strong>를 선택합니다.</li><li>미리보기에서 선택한 제목을 확인한 후 저장합니다.</li></ol><p class="muted">목록 매칭만 사용한다면 이 단계는 건너뛰어도 됩니다.</p></div>
                     <div class="card"><h3>빠르게 등록하는 다른 방법</h3><ul><li>등록할 분류를 고른 뒤 게시물 제목 링크를 우클릭해 ‘제외 추가’, ‘미완 추가’, ‘완결 추가’를 선택합니다.</li><li>링크가 없는 제목은 텍스트를 드래그한 뒤 우클릭 메뉴를 사용합니다.</li><li>우클릭 등록에도 마지막으로 선택한 등록 분류가 적용됩니다.</li><li>잘못 읽힌 제목·권수·해상도나 기존 도서의 분류는 옵션의 도서 목록에서 수정합니다.</li></ul></div>
                 </div>
             </section>
@@ -196,12 +291,24 @@
 
             <section id="tab-settings">
                 <div class="section-heading"><p class="eyebrow">OPTION TAB 02</p><h2>사이트 및 설정</h2></div>
-                <p>어디에서 작동할지, 제목을 어떻게 읽을지, 어떤 보조 기능을 사용할지 설정합니다. 카드 오른쪽의 스위치로 켜고 끄며, 변경은 별도 저장 버튼 없이 바로 저장됩니다.</p>
+                <p>어디에서 작동할지, 제목을 어떻게 읽을지, 어떤 보조 기능을 사용할지 설정합니다. 스위치를 바꾸면 바로 적용됩니다. 사이트 규칙을 편집한 뒤에는 <strong>저장</strong>을 누르세요.</p>
                 <div class="notice"><strong>스위치 사용법</strong> 손잡이가 오른쪽이면 켜짐, 왼쪽이면 꺼짐입니다. 스위치나 설정 이름을 클릭하거나, <kbd>Tab</kbd>으로 초점을 옮긴 뒤 <kbd>Space</kbd>를 누르세요. 흐리게 표시된 하위 옵션은 먼저 상위 기능을 켜야 하며, 저장 중에도 잠시 조작이 제한될 수 있습니다. 켜고 끌 때 손잡이와 색상이 부드럽게 바뀌며, 기기의 ‘동작 줄이기’ 설정을 사용하면 애니메이션을 생략합니다.</div>
-                <div class="notice"><strong>필요한 영역만 펼쳐두세요.</strong> 새로운 도서 일괄 등록, 작동 허용 사이트, 제목 파싱 금지어, 판본 키워드, Everything 연동 안내, 표시할 퀵 메뉴, Google 동기화는 ‘접기 / 펼치기’ 글자와 화살표로 여닫습니다. 각 영역은 부드럽게 접히고 펼쳐지며, 마지막 상태를 기억해 옵션창이나 브라우저를 다시 열어도 유지합니다.</div>
-                <h3 class="subheading">사이트와 제목 인식</h3>
+                <div class="notice"><strong>필요한 영역만 펼쳐두세요.</strong> 새로운 도서 일괄 등록, 사이트 및 게시판 규칙, 제목 파싱 금지어, 판본 키워드, Everything 연동 안내, 표시할 퀵 메뉴, Google 동기화는 ‘접기 / 펼치기’ 글자와 화살표로 여닫습니다. 마지막 상태는 옵션창이나 브라우저를 다시 열어도 유지됩니다.</div>
+                <h3 class="subheading" id="rule-reference">사이트와 제목 인식</h3>
+                <p><a href="#site-rules">사이트 등록 예시</a> · <a href="#rule-edit">현재 사이트 수정 예시</a> · <a href="#rule-practice">샘플 게시판에서 선택 범위 확인하기</a></p>
                 <dl class="option-list">
-                    <div><dt>작동 허용 사이트 / 상세 제목</dt><dd>실제 사용할 도메인을 입력하고 ‘수동 추가’를 누릅니다. 입력 형식 예시는 <code>books.example.com</code>입니다. 상세 제목은 실제 페이지에서 우클릭으로 지정합니다. 등록 항목의 ×는 해당 사이트 등록을 삭제합니다.</dd></div>
+                    <div><dt>현재 사이트 찾기</dt><dd>지금 보고 있는 주소와 일치하는 항목에 <strong>현재 사이트</strong> 표시가 붙습니다. <strong>현재 사이트 수정</strong>을 누르면 검색 결과에 해당 항목이 없어도 바로 수정할 수 있습니다. 여러 규칙이 일치하면 가장 구체적인 규칙을 엽니다. 사용을 꺼 둔 규칙에도 표시되므로 작동 여부는 옆의 스위치로 확인하세요.</dd></div>
+                    <div><dt>사이트 및 게시판 규칙</dt><dd>게시판을 연 상태에서 확장 프로그램의 <strong>현재 사이트 등록</strong>을 누르고 목록 제목 하나를 클릭하세요. 제목을 우클릭해 ‘이 요소로 게시물 목록 설정’을 선택해도 됩니다. 파란 테두리가 다른 글의 제목도 정확히 가리키는지 확인하고 저장합니다. 잘못 감지되면 ‘다시 선택’으로 방금 선택한 항목을 바꾸거나 ‘예시로 보정’으로 같은 목록의 다른 글을 지정하세요. Esc로 취소할 수 있습니다.</dd></div>
+                    <div><dt>목록 제목 추가와 삭제</dt><dd>같은 게시판에서 추천 글과 일반 글의 제목 위치가 다르면 ‘수정’에서 ‘목록 제목’ 옆 <strong>추가</strong>를 눌러 다른 형태의 제목을 선택하세요. 미리보기에서 <strong>목록 제목 추가</strong>를 반복하면 기존 항목이 유지됩니다. 파란 번호로 항목별 범위를 확인하고, 설정이나 미리보기에서 원하는 항목만 <strong>삭제</strong>한 뒤 <strong>저장</strong>하세요. 마지막 항목까지 삭제하면 페이지 링크에서 제목을 자동으로 찾습니다.</dd></div>
+                    <div><dt>게시물 영역과 제외 영역</dt><dd>게시물 하나를 감싼 영역을 선택하면 게시물 숨김과 갤러리·타일 보기에 사용합니다. 표지를 누르면 열릴 링크와 썸네일을 별도로 고를 수 있습니다. ‘제외 영역’은 공지나 광고를 매칭에서 빼거나 제목에 붙은 댓글 수를 무시할 때 사용합니다. 미리보기에는 제외할 곳만 빨간 점선으로 표시하고, ‘남은 제목’에 제외 후 매칭을 시도할 제목 수를 표시합니다.</dd></div>
+                    <div><dt>제외 영역 추가와 삭제</dt><dd>‘수정’에서 ‘제외 영역’ 옆의 <strong>추가</strong>를 누르고 페이지에서 영역을 선택하세요. 기존 항목은 유지됩니다. 미리보기에서 <strong>제외 영역 추가</strong>를 눌러 계속 선택할 수 있습니다. 번호가 붙은 항목을 누르면 해당 위치로 이동합니다. 설정이나 미리보기에서 각 항목 옆 <strong>삭제</strong>를 누르면 그 항목만 빠집니다. 변경 사항은 <strong>저장</strong>을 눌러 적용합니다.</dd></div>
+                    <div><dt>페이지 번호와 바로가기</dt><dd>일반적인 페이지 이동 영역과 본문 바로가기 링크는 자동으로 건너뜁니다. 페이지 번호가 제목으로 잡히면 ‘제외 영역’에서 번호나 번호를 감싼 상자를 선택하세요. 빨간 점선이 게시물 목록을 포함하지 않는지 확인한 뒤 저장하세요.</dd></div>
+                    <div><dt>주소별로 설정하기</dt><dd>‘수동 추가’에서 도메인과 게시판 주소 규칙을 입력하면 같은 사이트에도 여러 규칙을 둘 수 있습니다. <code>/books/*</code>는 해당 경로 아래의 페이지에, <code>*bo_table=comic*</code>은 해당 문자열이 들어간 주소에 적용합니다. 빈칸은 도메인과 그 하위 도메인 전체를 뜻합니다. 하위 도메인과 더 구체적인 주소가 우선합니다.</dd></div>
+                    <div><dt>요소 숨기기</dt><dd>게시물에서 작성자나 조회수를 우클릭한 뒤 <strong>이 요소 숨기기</strong>를 선택하세요. ‘수정’에서 ‘요소 숨기기’ 옆 <strong>추가</strong>를 눌러도 됩니다. 표에서 한 칸을 선택하면 같은 열을 찾고, 일반적인 표에서는 머리글도 함께 숨깁니다. 한 칸에 여러 항목이 있으면 숨길 항목을 직접 클릭하세요. 보라색 점선으로 범위를 확인하고 <strong>숨길 요소 추가</strong>로 여러 개를 선택할 수 있습니다.</dd></div>
+                    <div><dt>보기별 숨김</dt><dd>각 항목의 <strong>숨길 보기</strong>에서 체크한 보기에만 숨김을 적용합니다. 작성자와 조회수를 목록에만 표시하려면 두 항목 모두 <strong>목록</strong>을 해제하고 <strong>갤러리</strong>와 <strong>타일</strong>을 체크하세요. 기존 항목과 새 항목은 기본적으로 세 보기가 모두 체크됩니다.</dd></div>
+                    <div><dt>숨김 확인과 복원</dt><dd><strong>숨긴 모습 보기</strong>에서 보기를 전환하며 결과를 확인한 뒤 <strong>저장</strong>하세요. 체크를 모두 해제하면 항목을 유지하면서 모든 보기에 다시 표시합니다. 더 이상 필요 없는 항목은 삭제할 수 있습니다. 요소 숨기기는 내 화면에만 적용되며 원본 게시물과 제목 매칭은 그대로 유지됩니다.</dd></div>
+                    <div><dt>규칙 수정과 테스트</dt><dd>‘수정’에서 영역별로 CSS 선택자를 입력하거나 요소를 다시 선택합니다. ‘현재 페이지에서 테스트’는 저장하지 않고 결과를 보여 줍니다. 이전에 등록한 도메인과 상세 제목은 자동으로 이전됩니다. 목록 제목을 비워 두면 기존처럼 페이지 링크에서 제목을 찾습니다. 기본 사이트는 전용 기능을 유지하고 상세 제목과 요소 숨기기를 설정할 수 있습니다.</dd></div>
+                    <div><dt>사이트 규칙 공유</dt><dd>‘이 규칙 복사’로 한 규칙을 복사하거나 ‘사이트 규칙 공유’에서 여러 규칙을 JSON으로 복사하거나 파일로 내보냅니다. 소장 도서와 사용자 CSS는 포함되지 않습니다. 주소 패턴과 선택자에 개인 식별자가 없는지 확인하고 공유하세요. 파일을 가져오거나 붙여넣으면 중복 규칙을 확인한 후 적용할 수 있습니다.</dd></div>
                     <div><dt>제목 파싱 금지어</dt><dd>작가명이나 반복되는 홍보 문구처럼 제목 비교 전에 제거할 문자열을 등록합니다. 예: ‘샘플편집팀’을 등록하면 ‘별빛 도서관 샘플편집팀’에서 해당 문구를 제거합니다. 실제 작품명에 들어가는 일반 단어는 신중하게 추가하세요.</dd></div>
                     <div><dt>판본 식별 괄호 키워드</dt><dd>‘신장판’처럼 판본을 구분하는 단어를 보존합니다. ‘별빛 도서관(신장판)’과 ‘별빛 도서관 신장판’은 같은 판본으로, 일반판과는 별도 작품으로 매칭합니다.</dd></div>
                 </dl>
@@ -228,14 +335,16 @@
                     <div><dt>아이콘·로고로 간단히 표시</dt><dd>글자 버튼을 아이콘으로 줄여 표시합니다. 구글·리디·Everything 검색에는 서비스 로고를 사용합니다. 마우스를 올리거나 키보드로 초점을 맞추면 이름을 확인할 수 있습니다. 기본값은 꺼짐이며 목록과 상세 화면에 함께 적용됩니다.</dd></div>
                     <div><dt>미니 모드로 표시</dt><dd>아이콘·로고 표시를 켜면 하위 옵션이 부드럽게 펼쳐집니다. 미니 모드를 켜면 아이콘 버튼 높이를 더 낮춥니다. 아이콘 표시를 끄면 하위 옵션은 접히지만 미니 모드 선택은 유지됩니다. 기본값은 꺼짐이며 목록과 상세 화면에 함께 적용됩니다.</dd></div>
                     <div><dt>1글자 매칭 지원</dt><dd>한글 한 글자 제목도 비교 대상에 포함합니다. 영어·숫자 한 글자는 제외됩니다. 짧은 제목은 다른 작품과 혼동될 수 있어 결과를 확인하세요.</dd></div>
-                    <div><dt>게시판 전용 테마 적용</dt><dd>지원되는 게시판 목록의 디자인 일부를 변경합니다. 모든 사이트에 동일한 디자인을 적용하는 기능은 아닙니다.</dd></div>
+                    <div><dt>목록 / 갤러리 / 타일</dt><dd>지원 게시판 우측 하단에서 보기 방식을 선택합니다. <strong>갤러리</strong>는 큰 표지 아래에, <strong>타일</strong>은 작은 표지 오른쪽에 제목과 정보를 표시합니다. 두 보기 모두 가로 2, 세로 3 비율의 표지에 썸네일 전체를 보여 주고, 남는 여백은 같은 이미지로 흐리게 채웁니다. 썸네일이 없거나 불러올 수 없으면 <strong>NO IMAGE</strong> 표지를 표시합니다. <strong>목록</strong>을 누르면 원래 배치로 돌아갑니다. 매칭을 꺼도 사용할 수 있으며, 같은 게시판의 다른 페이지와 탭에서도 마지막 선택을 유지합니다.</dd></div>
+                    <div><dt>게시판 전용 테마 적용</dt><dd>지원 게시판의 디자인을 변경합니다. 일부 게시판은 테마를 켜면 갤러리로 열립니다. 우측 하단에서 보기 방식을 직접 선택한 게시판에서는 그 선택을 우선합니다.</dd></div>
+                    <div><dt>한 줄에 표시할 게시물 수</dt><dd>갤러리와 타일의 표시 개수를 따로 설정합니다. 기본값인 <strong>자동</strong>은 게시판 너비에 맞춰 개수를 정합니다. 1~10개 중에서 선택하면 열려 있는 지원 게시판에도 바로 적용됩니다. 폭이 좁으면 표시 개수가 줄고, 다시 넓어지면 선택한 개수로 돌아갑니다.</dd></div>
                 </dl>
                 <h3 class="subheading">게시물 숨김 처리</h3>
                 <p>우측 하단 접기 버튼 오른쪽의 <strong>매칭</strong> 스위치로 매칭을 켜거나 끌 수 있습니다. 끄면 소장 배지, 제목 강조, 게시물별 퀵 버튼과 숨김을 해제하며, 다시 켜면 기존 설정으로 적용합니다. 접힌 상태에서도 사용할 수 있고, 마지막 선택은 새로고침·페이지 이동과 다른 탭에서도 유지됩니다.</p>
                 <dl class="option-list">
                     <div><dt>제외 / 완결 / 미완</dt><dd>선택한 타입과 매칭되는 게시물을 목록에서 숨깁니다. 제외는 매칭률이 95%를 넘는 경우 숨깁니다. 미완·완결 등 제외가 아닌 항목은 등록값보다 높은 권수·해상도 또는 누락 데이터가 있으면 보통 계속 표시됩니다.</dd></div>
                     <div><dt>번역 / 신작</dt><dd>번역으로 판별된 게시물이나 소장 목록에 매칭되지 않은 게시물을 숨깁니다. 번역 분류의 판별·우선 적용 방식은 사이트별로 다를 수 있습니다.</dd></div>
-                    <div><dt>게시물 숨김 처리 퀵 메뉴 가리기</dt><dd>게시판 우측 하단의 숨김 설정 패널과 옆의 등록 분류 박스를 가립니다. 패널을 가려도 설정된 게시물 숨김 기능과 마지막 등록 분류는 유지됩니다.</dd></div>
+                    <div><dt>게시물 숨김 처리 퀵 메뉴 가리기</dt><dd>게시판 우측 하단의 보기 방식, 등록 분류, 게시물 숨김 메뉴를 가립니다. 메뉴를 가려도 선택한 설정은 그대로 유지됩니다.</dd></div>
                 </dl>
                 <div class="notice">옵션 상단의 테마 스위치로 밝은 화면 / 어두운 화면을 바꿀 수 있습니다. 직접 선택하기 전에는 시스템 테마를 따릅니다. 이 안내 페이지도 같은 테마 설정을 따릅니다.</div>
             </section>
@@ -323,7 +432,8 @@
 
             <section id="troubleshooting">
                 <div class="section-heading"><p class="eyebrow">HELP</p><h2>자주 묻는 질문</h2></div>
-                <details><summary>등록했는데 제목 옆에 아무 표시도 없어요.</summary><p>허용 사이트에 현재 도메인이 등록되어 있는지 확인하고 새로고침하세요. 상세페이지라면 제목 요소를 우클릭으로 등록합니다. 사이트 구조에 따라 일부 기능이 지원되지 않을 수 있습니다.</p></details>
+                <details><summary>‘현재 사이트 수정’이 보일 때 다른 게시판 규칙은 어떻게 추가하나요?</summary><p>사이트 전체에 적용되는 규칙이 있어도 <strong>수동 추가</strong>로 같은 도메인에 다른 규칙을 만들 수 있습니다. 도메인에 <code>library.example.org</code>, 게시판 주소 규칙에 <code>/books/*</code>를 입력하면 도서 게시판에만 별도 규칙이 적용됩니다. 전체 규칙을 바꾸려면 목록에서 ‘전체 주소’ 옆 <strong>수정</strong>을 누르세요. <a href="#rule-edit">두 규칙이 함께 있는 화면 보기</a></p></details>
+                <details><summary>등록했는데 제목 옆에 아무 표시도 없어요.</summary><p><strong>현재 사이트</strong> 표시가 있어도 사용 스위치가 꺼져 있을 수 있습니다. 해당 규칙의 사용 스위치와 게시판 우측 하단의 매칭 스위치를 확인하세요. ‘게시판 규칙 확인’이 보이면 제목이나 게시물 영역을 다시 선택하세요. 구조가 바뀌었을 때는 ‘현재 사이트 수정 → 현재 페이지에서 테스트’로 결과를 확인할 수 있습니다. 별도 프레임 안의 글이나 그림으로 그려진 제목은 직접 선택하기 어려울 수 있습니다.</p></details>
                 <details><summary>다른 작품이 매칭되거나 제목을 잘못 읽어요.</summary><p>목록에서 추출된 제목을 확인하고 수정하세요. 너무 넓은 금지어, 짧은 제목, 별칭, 외국어 제목, 작품명에 포함된 숫자 등이 원인일 수 있습니다. 판본 키워드와 외전 표기도 확인하세요. 유사한 제목의 자동 매칭 결과는 직접 점검하는 것이 좋습니다.</p></details>
                 <details><summary>숨김을 켰는데도 일부 도서가 보여요.</summary><p>제외가 아닌 항목은 권수·해상도 업그레이드 또는 누락 데이터가 있으면 숨김의 예외가 될 수 있습니다. 제외는 매칭률 95% 이하일 때 제외 타입 숨김을 적용하지 않습니다. 번역 숨김은 사이트별 분류 규칙도 확인하세요.</p></details>
                 <details><summary>누락 번호를 선택할 수 없어요.</summary><p>도서 목록에서 권수를 먼저 숫자로 입력하고 디스크 모양 저장 아이콘을 누르세요. 이후 ‘+누락’을 누르면 저장한 권수까지 번호가 표시됩니다.</p></details>

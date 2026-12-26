@@ -21,6 +21,7 @@ const packageFiles = [
     'db.js', 'dexie.min.js', 'background.js', 'common.js', 'content.js',
     'google-drive.js', 'google-sync.js', 'google-sync-ui.js', 'download-book-update.js', 'buzzheavier-download.js', 'kio-download.js',
     'file-backup.js', 'file-backup-ui.js', 'file-backup-offscreen.html', 'file-backup-offscreen.js',
+    'site-rules.js',
     'book-ui.js', 'book-ui.css', 'book-shortcuts.js', 'icon.png', 'manifest.json',
     'options.html', 'options.css', 'options.js', 'help.html', 'help.css',
     'help.js', 'help-navigation.js', 'author.json', 'category-ui.js', 'category-ui.css', 'library-motion.js', 'button-ui.js'
@@ -101,6 +102,23 @@ test('기본 웹스토어 패키징은 OAuth와 업데이트 주소를 설정하
     });
     assertBackupFiles(input);
     assertSourceUntouched(input);
+});
+
+test('사용방법의 사이트 및 게시판 규칙 예시 이미지를 원본 경로로 배포한다', t => {
+    const input = fixture(t);
+    const source = path.join(__dirname, '..');
+    const help = fs.readFileSync(path.join(source, 'help.html'), 'utf8');
+    const images = new Set(Array.from(help.matchAll(/<img\b[^>]*\bsrc="(images\/help-site-[\w-]+\.png)"/g), match => match[1]));
+    for (const step of ['register', 'title', 'edit', 'exclude', 'visibility']) {
+        assert.ok(images.has(`images/help-site-${step}.png`), `${step} 단계의 사용방법 이미지가 필요합니다.`);
+    }
+    const files = ['help.html', ...images];
+    for (const file of files) fs.copyFileSync(path.join(source, file), path.join(input.root, file));
+    const result = runPackage(input);
+    assert.equal(result.status, 0, result.stderr);
+    for (const file of files) {
+        assert.deepEqual(execFileSync('unzip', ['-p', input.output, file]), fs.readFileSync(path.join(source, file)), file);
+    }
 });
 
 test('직접 설치 패키지는 검증된 PEM 공개 키를 포함하고 웹스토어 업데이트 주소를 제거한다', t => {

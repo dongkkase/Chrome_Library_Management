@@ -16,6 +16,7 @@ file-backup-offscreen.js
 book-ui.js
 book-ui.css
 book-shortcuts.js
+site-rules.js
 icon.png
 manifest.json
 options.html

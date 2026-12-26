@@ -1,0 +1,67 @@
+name: 사용방법 GitHub Pages 배포
+
+on:
+    push:
+        branches: [main]
+        paths:
+            - 'help.html'
+            - 'help.css'
+            - 'help.js'
+            - 'help-navigation.js'
+            - 'icon.png'
+            - 'common.js'
+            - 'category-ui.*'
+            - 'book-ui.*'
+            - 'library-motion.js'
+            - 'site-rules.js'
+            - 'images/help-site-*.png'
+            - 'images/quick-*.svg'
+            - 'images/logo-*.svg'
+            - 'images/caret-*.svg'
+            - 'images/QUICK-MENU-ASSETS.md'
+            - 'images/FONT-AWESOME-LICENSE.txt'
+            - 'vendor/**'
+            - 'LICENSE'
+            - 'scripts/build-help-pages.mjs'
+            - '.github/workflows/help-pages.yml'
+    workflow_dispatch:
+
+concurrency:
+    group: help-pages
+    cancel-in-progress: false
+
+permissions:
+    contents: read
+
+jobs:
+    build:
+        if: github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: '24'
+            - name: 사용방법 파일 및 목차 검증
+              run: node --test test/help_pages.test.js test/help_navigation.test.js
+            - name: 사용방법 빌드
+              run: node scripts/build-help-pages.mjs _site
+            - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+              with:
+                  path: _site
+
+    deploy:
+        needs: build
+        runs-on: ubuntu-latest
+        permissions:
+            pages: write
+            id-token: write
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+        steps:
+            - name: GitHub Pages 게시
+              id: deployment
+              uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

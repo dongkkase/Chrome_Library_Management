@@ -1,6 +1,11 @@
 ### 사용가능한 브라우저
 크롬, 크로미움 기반의 모든 브라우저 (Edge, 웨일 등)
 
+### 사용방법
+
+- [웹 사용방법](https://dongkkase.github.io/Chrome_Library_Management/)에서 확장 프로그램을 설치하기 전에도 샘플 게시판과 도서 목록을 체험할 수 있습니다.
+- [사이트 등록](https://dongkkase.github.io/Chrome_Library_Management/#site-rules)과 [현재 사이트 수정](https://dongkkase.github.io/Chrome_Library_Management/#rule-edit) 예시를 확인하거나 [샘플 게시판](https://dongkkase.github.io/Chrome_Library_Management/#rule-practice)에서 매칭 범위와 보기별 숨김 설정을 확인하세요.
+
 ### Chrome 웹 스토어 설치
 
 1. [Chrome 웹 스토어](https://chromewebstore.google.com/detail/kjfmielegfhljmjjmhjmidlfdponknpm)에서 확장 프로그램을 설치합니다.

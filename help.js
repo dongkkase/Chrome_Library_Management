@@ -79,6 +79,144 @@
         return node;
     }
 
+    function setupRuleGuide() {
+        const guide = document.getElementById('site-rules');
+        const steps = Array.from(guide.querySelectorAll('.rule-steps button'));
+        const zoom = document.getElementById('rule-zoom');
+        const enlarged = zoom.querySelector('img');
+        function selectStep(step) {
+            for (const button of steps) {
+                button.setAttribute('aria-pressed', String(button === step));
+                document.getElementById(button.getAttribute('aria-controls')).hidden = button !== step;
+            }
+        }
+
+        function showLinkedStep() {
+            const id = location.hash.slice(1);
+            const step = steps.find(button => button.getAttribute('aria-controls') === id);
+            if (step) {
+                selectStep(step);
+                document.getElementById(id).scrollIntoView({ block: 'start' });
+            } else if (id === guide.id) {
+                selectStep(steps[0]);
+            }
+        }
+        window.addEventListener('hashchange', showLinkedStep);
+        showLinkedStep();
+
+        for (const step of steps) {
+            const slide = document.getElementById(step.getAttribute('aria-controls'));
+            step.addEventListener('click', () => {
+                selectStep(step);
+                const url = new URL(location.href);
+                url.hash = slide.id;
+                history.replaceState(history.state, '', url);
+            });
+            slide.querySelector('.rule-image').addEventListener('click', event => {
+                const image = event.currentTarget.querySelector('img');
+                enlarged.src = image.src;
+                enlarged.alt = image.alt;
+                document.getElementById('rule-zoom-title').textContent = slide.querySelector('h3').textContent;
+                zoom.showModal();
+                // 좁은 화면에서도 단계별로 선택해야 할 위치가 먼저 보이게 한다.
+                const viewport = enlarged.parentElement;
+                const focusX = enlarged.clientWidth * Number(event.currentTarget.dataset.focusX);
+                viewport.scrollTo(focusX - viewport.clientWidth / 2, slide.id === 'rule-exclude' ? viewport.scrollHeight : 0);
+            });
+        }
+        zoom.querySelector('button').addEventListener('click', () => zoom.close());
+        zoom.addEventListener('click', event => {
+            if (event.target === zoom) zoom.close();
+        });
+
+        const board = document.getElementById('rule-board');
+        const list = board.querySelector('.rule-list');
+        const article = board.querySelector('.rule-article');
+        const fields = guide.querySelector('.rule-fields');
+        const fieldExamples = [
+            ['selector', '목록 제목', '.subject .title', '책 제목과 권수가 적힌 부분을 고릅니다. 제목을 눌러 상세 페이지도 확인해 보세요.'],
+            ['hideSelector', '게시물', 'tr.post', '제목과 표지를 포함한 한 행이 게시물 한 개입니다. 갤러리와 타일에서는 한 행이 카드 하나가 됩니다.'],
+            ['linkSelector', '게시물 링크', '.subject a[href]', '표지를 눌렀을 때 열릴 상세 페이지 링크입니다. 제목 자체가 링크라면 보통 자동으로 찾습니다.'],
+            ['thumbSelector', '썸네일', 'img.cover', '각 글에서 표지로 쓸 이미지를 고릅니다. 이미지가 없는 글은 NO IMAGE로 표시됩니다.'],
+            ['detailSelector', '상세 제목', '.article-title', '글을 연 다음 본문 위에 있는 제목을 고릅니다. 목록과 상세 페이지의 제목 위치는 따로 지정합니다.'],
+            ['excludeSelector', '제외 영역', '.bottom_paging_box', '페이지 번호는 화면에 남지만 제목을 찾을 때 건너뜁니다. 게시물까지 점선에 포함되지 않았는지 확인하세요.'],
+            ['hiddenSelector', '요소 숨기기', '.writer, .views', '작성자와 조회수 열을 선택한 모습입니다. 이 샘플은 두 열을 목록에 표시하고 갤러리와 타일에서만 숨깁니다.']
+        ];
+        const rule = { url: 'library.example.org', pattern: '/books/*', enabled: true };
+        for (const [key, label, css, hint] of fieldExamples) {
+            rule[key] = css;
+            const button = element('button', label);
+            button.type = 'button';
+            button.dataset.field = key;
+            button.append(element('code', css));
+            button.addEventListener('click', () => {
+                for (const item of fields.children) item.setAttribute('aria-pressed', String(item === button));
+                article.hidden = key !== 'detailSelector';
+                list.hidden = !article.hidden;
+                board.dataset.field = key;
+                board.querySelector('.rule-hint').textContent = hint;
+                for (const node of board.querySelectorAll('.rule-target')) node.classList.remove('rule-target');
+                for (const node of board.querySelectorAll(css)) node.classList.add('rule-target');
+            });
+            fields.append(button);
+        }
+
+        const first = fields.querySelector('[data-field="selector"]');
+        const detail = fields.querySelector('[data-field="detailSelector"]');
+        const writers = ['하늘', '푸른달', '바다'];
+        for (const [index, writer] of writers.entries()) {
+            const title = samples[index].title + ' ' + (index + 1) + '권 (1500px)';
+            const views = (index + 1) * 12;
+            const row = board.querySelector('tbody').insertRow();
+            row.className = 'post';
+            const cover = element('img', undefined, 'cover');
+            cover.alt = samples[index].title + ' 표지';
+            cover.src = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 60"><path fill="#13223a" opacity=".38" d="M0 32L20 18L40 48V60H0Z"/><circle fill="#ffedc9" cx="15" cy="16" r="8"/></svg>');
+            row.insertCell().append(cover);
+            const subject = row.insertCell();
+            subject.className = 'subject';
+            const link = element('a');
+            link.href = '#rule-practice';
+            link.append(element('span', title, 'title'));
+            subject.append(link);
+            const updateArticle = () => {
+                article.querySelector('.article-title').textContent = title;
+                article.querySelector('.article-title + p').textContent = writer + ' · 조회수 ' + views;
+            };
+            if (index === 0) updateArticle();
+            link.addEventListener('click', event => {
+                event.preventDefault();
+                updateArticle();
+                detail.click();
+                article.querySelector('button').focus({ preventScroll: true });
+            });
+            for (const [name, text] of [['writer', writer], ['views', views]]) {
+                const cell = row.insertCell();
+                cell.className = name;
+                cell.textContent = text;
+            }
+        }
+        first.click();
+        article.querySelector('button').addEventListener('click', () => {
+            first.click();
+            first.focus({ preventScroll: true });
+        });
+
+        // 연습 화면의 선택자와 공유할 샘플은 같은 규칙에서 가져온다.
+        for (const css of SiteRules.splitSelectors(rule.hiddenSelector)) SiteRules.setHiddenModes(rule, css, ['gallery', 'tile']);
+        const json = document.getElementById('rule-json');
+        json.textContent = SiteRules.exportJSON([rule]);
+        const status = guide.querySelector('.rule-copy [role="status"]');
+        document.getElementById('copy-rule-json').addEventListener('click', async () => {
+            try {
+                await navigator.clipboard.writeText(json.textContent);
+                status.textContent = '샘플을 복사했습니다.';
+            } catch {
+                status.textContent = '자동으로 복사하지 못했습니다. 아래 내용을 선택해 복사하세요.';
+            }
+        });
+    }
+
     function storedBook(book) {
         return book.owned ? {
             title: book.owned.title || book.title,
@@ -449,4 +587,5 @@
     syncQuickDisplayControls({ animate: false });
     renderBoard();
     renderDetail();
+    setupRuleGuide();
 })();

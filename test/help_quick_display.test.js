@@ -15,7 +15,7 @@ const browserPath = [
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 ].find(candidate => candidate && fs.existsSync(candidate));
 
-test('사용방법 페이지에서 목록과 상세 퀵 메뉴 표시를 실제로 체험한다', {
+test('사용방법 페이지에서 목록과 상세 퀵 메뉴, 사이트 규칙을 체험한다', {
     skip: !browserPath && 'CHROME_BIN에 Chromium 실행 파일을 지정하세요.'
 }, async t => {
     const temporaryRoot = fs.realpathSync(os.tmpdir());
@@ -66,7 +66,10 @@ test('사용방법 페이지에서 목록과 상세 퀵 메뉴 표시를 실제�
     const testPath = path.join(directory, 'test.js');
     fs.writeFileSync(testPath, `
         ${runHelpDisplayTests.toString()}
-        runHelpDisplayTests(fixtureCalls).then(results => {
+        // 숨은 단계의 이미지도 load 전에 요청해 가상 시간과 이미지 디코딩 순서에 의존하지 않는다.
+        for (const image of document.querySelectorAll('.rule-image img')) image.loading = 'eager';
+        window.addEventListener('load', async () => {
+            const results = await runHelpDisplayTests(fixtureCalls);
             const output = document.createElement('pre');
             output.id = 'help-test-results';
             output.textContent = JSON.stringify(results);
@@ -89,7 +92,7 @@ test('사용방법 페이지에서 목록과 상세 퀵 메뉴 표시를 실제�
     const match = browser.stdout.match(/<pre id="help-test-results">([\s\S]*?)<\/pre>/);
     assert.ok(match, `사용방법 테스트 결과가 없습니다: ${browser.stderr}\n${browser.stdout}`);
     const results = JSON.parse(match[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
-    assert.equal(results.length, 7, '필수 사용방법 테스트가 모두 실행되어야 합니다.');
+    assert.equal(results.length, 10, '필수 사용방법 테스트가 모두 실행되어야 합니다.');
     for (const result of results) {
         await t.test(result.name, () => assert.equal(result.ok, true, result.error));
     }
@@ -261,6 +264,87 @@ async function runHelpDisplayTests(calls) {
         assertButtons(false);
         assert(byId('demoEnabled').checked && !byId('demoQuickHover').checked, '기존 체험 옵션이 초기화되지 않았습니다.');
         assert(ownedValue('타입') === '미완', '초기 예시 소장 정보가 복원되지 않았습니다.');
+    });
+
+    await check('사이트 규칙 목차에서 등록부터 수정까지 다섯 단계의 예시 이미지를 선택하고 확대한다', () => {
+        const guide = byId('site-rules');
+        assert(guide && document.querySelector('.sidebar a[href="#site-rules"]'), '사이트 규칙 목차나 안내가 없습니다.');
+        const steps = guide.querySelectorAll('.rule-steps button[aria-controls]');
+        const zoom = byId('rule-zoom');
+        const sources = new Set();
+        assert(steps.length === 5 && guide.querySelector('[aria-controls="rule-edit"]'), '사이트 규칙 안내 단계가 누락되었습니다.');
+        assert(!byId('rule-register').hidden, '처음에는 사이트 등록 단계가 표시되어야 합니다.');
+        for (const step of steps) {
+            step.click();
+            const visible = guide.querySelectorAll('.rule-slide:not([hidden])');
+            assert(step.getAttribute('aria-pressed') === 'true' && visible.length === 1
+                && visible[0].id === step.getAttribute('aria-controls'), '선택한 단계와 표시된 예시가 다릅니다.');
+            assert(location.hash === '#' + visible[0].id, '선택한 단계를 공유할 주소가 다릅니다.');
+            const image = visible[0].querySelector('.rule-image img');
+            assert(image.alt.trim() && image.getAttribute('src').startsWith('images/help-site-'), '예시 이미지 경로나 대체 텍스트를 확인하세요.');
+            assert(image.complete && image.naturalWidth > 0 && image.naturalHeight > 0, '안내 이미지가 로드되지 않았습니다.');
+            sources.add(image.src);
+            image.click();
+            assert(zoom.open && zoom.querySelector('img')?.src === image.src, '선택한 이미지가 확대되지 않았습니다.');
+            zoom.querySelector('button').click();
+            assert(!zoom.open, '확대 화면이 닫히지 않았습니다.');
+        }
+        assert(sources.size === steps.length, '서로 다른 단계에서 같은 이미지를 사용하고 있습니다.');
+        for (const [hash, slide] of [['rule-edit', 'rule-edit'], ['site-rules', 'rule-register']]) {
+            const url = new URL(location.href);
+            url.hash = hash;
+            history.replaceState(null, '', url);
+            window.dispatchEvent(new HashChangeEvent('hashchange'));
+            assert(!byId(slide).hidden, '링크로 이동한 안내 단계가 열리지 않았습니다.');
+        }
+    });
+
+    await check('샘플 게시판에서 일곱 규칙 항목을 선택하면 해당 CSS 선택자의 대상이 강조된다', () => {
+        const [rule] = SiteRules.importJSON(byId('rule-json').textContent);
+        const fields = byId('site-rules').querySelector('.rule-fields');
+        const board = byId('rule-board');
+        for (const key of ['selector', 'hideSelector', 'linkSelector', 'thumbSelector', 'detailSelector', 'excludeSelector', 'hiddenSelector']) {
+            const button = fields.querySelector(`button[data-field="${key}"]`);
+            button.click();
+            assert(button.getAttribute('aria-pressed') === 'true' && fields.querySelectorAll('[aria-pressed="true"]').length === 1,
+                `${key} 항목만 선택되어야 합니다.`);
+            const highlighted = [...board.querySelectorAll('.rule-target')];
+            assert(highlighted.some(node => node.matches(rule[key]) && node.getClientRects().length),
+                `${key} 샘플에서 ${rule[key]} 대상이 강조되지 않았습니다.`);
+        }
+        const title = board.querySelectorAll('.subject a')[1];
+        title.click();
+        const article = board.querySelector('.rule-article');
+        assert(!article.hidden && article.querySelector('.article-title.rule-target')?.textContent === title.textContent,
+            '누른 글의 상세 제목이 강조되지 않았습니다.');
+        article.querySelector('button').click();
+        assert(article.hidden && board.querySelectorAll('.subject .rule-target').length === 3, '샘플 목록으로 복귀하지 않았습니다.');
+    });
+
+    await check('복사한 규칙 샘플을 가져오면 예시 주소와 보기별 숨김 설정이 유지된다', async () => {
+        const json = byId('rule-json');
+        json.closest('details').open = true;
+        byId('copy-rule-json').click();
+        await Promise.resolve();
+        const copied = calls.copies.pop();
+        assert(copied === json.textContent, '표시한 샘플과 복사한 JSON이 다릅니다.');
+        const rules = SiteRules.importJSON(copied);
+        assert(rules.length === 1 && rules[0].url === 'library.example.org' && rules[0].pattern === '/books/*', '샘플 주소 범위가 다릅니다.');
+        for (const css of ['.writer', '.views']) {
+            assert(SiteRules.hiddenModesFor(rules[0], css).join() === 'gallery,tile', `${css}의 보기별 숨김 설정이 다릅니다.`);
+        }
+        assert(SiteRules.resolve(rules, 'https://library.example.org/books/list')
+            && !SiteRules.resolve(rules, 'https://library.example.org/news/list'), '샘플 주소가 안내한 범위와 다릅니다.');
+        const copy = navigator.clipboard.writeText;
+        try {
+            navigator.clipboard.writeText = async () => { throw new Error('복사 불가'); };
+            byId('copy-rule-json').click();
+            await Promise.resolve();
+            assert(json.closest('details').querySelector('[role="status"]').textContent.includes('선택해 복사'),
+                '자동 복사 실패 시 수동 복사 안내가 없습니다.');
+        } finally {
+            navigator.clipboard.writeText = copy;
+        }
     });
 
     await check('체험은 실제 저장소나 외부 검색을 변경하지 않고 오류 없이 동작한다', () => {
