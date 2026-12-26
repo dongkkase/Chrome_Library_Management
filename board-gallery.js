@@ -42,12 +42,12 @@ const BoardGallery = (() => {
     const rows = {
         tcafe: '#fboardlist tbody > tr:has(.list-subject), #fboardlist .list-item:has(.list-subject)',
         wiki: '.cw-board-item:has(> .cw-board-item__title)',
-        gnuboard: '.tbl_head01 tbody > tr:has(.bo_tit)'
+        gnuboard: '.tbl_head01 tbody > tr:has(.bo_tit), #gall_ul > li:has(.bo_tit)'
     };
     const thumbnails = [
         '.bm-gallery-frame img',
         '.board-thumbnail img', 'img.board-thumbnail', '.list-subject > div > a > img',
-        '.list-subject > a > img', '.td_img img', '.bo_tit > a > img',
+        '.list-subject > a > img', '.td_img img', '.bo_tit > a > img', '#gall_ul .gall_img img',
         '.cw-board-item__thumbnail img', 'img.cw-board-item__thumbnail'
     ].join(', ');
 
@@ -342,24 +342,19 @@ const BoardGallery = (() => {
             render();
         }
 
-        function refresh(allowed, galleryByDefault, settings, customItems) {
-            items = customItems;
-            columns = { gallery: settings.galleryColumns, tile: settings.tileColumns };
+        function updateRows(candidates) {
             const nextRoots = new Set();
             posts = [];
-            if (allowed) {
-                for (const row of custom ? items.keys() : document.querySelectorAll(rows[site.gallery])) {
-                    const parent = row.parentElement;
-                    if (!parent || parent === document.body || parent === document.documentElement) continue;
-                    nextRoots.add(parent);
-                    posts.push(row);
-                }
+            for (const row of candidates) {
+                const parent = row.parentElement;
+                if (!parent || parent === document.body || parent === document.documentElement) continue;
+                nextRoots.add(parent);
+                posts.push(row);
             }
             for (const root of roots) {
                 if (!nextRoots.has(root)) setLayout(root, 'list');
             }
             roots = nextRoots;
-            defaultMode = galleryByDefault ? 'gallery' : 'list';
             const nextKey = roots.size ? getBoardKey(site, window.location.href) : null;
             if (key !== nextKey) {
                 revision++;
@@ -370,6 +365,18 @@ const BoardGallery = (() => {
             render();
         }
 
+        function refresh(galleryByDefault, settings, customItems) {
+            items = customItems;
+            columns = { gallery: settings.galleryColumns, tile: settings.tileColumns };
+            defaultMode = galleryByDefault ? 'gallery' : 'list';
+            updateRows(custom ? items.keys() : document.querySelectorAll(rows[site.gallery]));
+        }
+
+        function clear() {
+            items = null;
+            updateRows([]);
+        }
+
         function setEditing(value, view = 'list') {
             const next = value ? view : null;
             if (editingView === next) return;
@@ -377,7 +384,7 @@ const BoardGallery = (() => {
             render();
         }
 
-        return { refresh, onStorageChanged, setEditing, currentView };
+        return { refresh, clear, onStorageChanged, setEditing, currentView };
     }
 
     return { create };

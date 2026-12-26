@@ -29,12 +29,12 @@ table:has(> tbody[data-bm-gallery]) > :is(thead, colgroup) {
 tbody[data-bm-gallery]:not([hidden]) {
     display: grid !important;
 }
-[data-bm-gallery]:not([data-bm-gallery="custom"]) > :not(tr, .cw-board-item, .list-item),
+[data-bm-gallery]:not([data-bm-gallery="custom"]) > :not(tr, .cw-board-item, .list-item, :where(#gall_ul > li:has(.bo_tit))),
 [data-bm-gallery]:not([data-bm-gallery="custom"]) > :is(.bo_notice, .list-notice, .is-notice, tr:has(> td[colspan])),
 [data-bm-gallery="custom"] > :not([data-bm-post]) {
     grid-column: 1 / -1;
 }
-[data-bm-gallery]:not([data-bm-gallery="custom"]) > :is(tr, .cw-board-item, .list-item):not([hidden]),
+[data-bm-gallery]:not([data-bm-gallery="custom"]) > :is(tr, .cw-board-item, .list-item, :where(#gall_ul > li:has(.bo_tit))):not([hidden]),
 [data-bm-gallery="custom"] > [data-bm-post]:not([hidden]) {
     display: flex;
     flex-wrap: wrap !important;
@@ -57,7 +57,7 @@ tbody[data-bm-gallery]:not([hidden]) {
     overflow-wrap: anywhere;
     white-space: normal;
 }
-[data-bm-gallery] > :is(tr, .cw-board-item, .list-item, [data-bm-post]):is(:hover, :focus-within) {
+[data-bm-gallery] > :is(tr, li, .cw-board-item, .list-item, [data-bm-post]):is(:hover, :focus-within) {
     border-color: #7394eb !important;
     box-shadow: 0 3px 12px rgba(54, 94, 220, .13);
 }
@@ -120,7 +120,7 @@ tbody[data-bm-gallery]:not([hidden]) {
     font-size: 15px;
     font-weight: 600;
 }
-[data-bm-gallery]:where(:not([data-bm-gallery="custom"])) :is(.board-thumbnail, .cw-board-item__thumbnail, .list-subject > div, a:not(.cw-board-item)):has(.bm-gallery-cover) {
+[data-bm-gallery]:where(:not([data-bm-gallery="custom"])) :is(.board-thumbnail, .cw-board-item__thumbnail, .gall_img, .list-subject > div, a:not(.cw-board-item)):has(.bm-gallery-cover) {
     display: block !important;
     float: none !important;
     width: 100% !important;
@@ -298,7 +298,7 @@ body.dark-mode [data-bm-gallery] .bm-gallery-frame.is-empty {
     --bm-tile-padding: 10px;
     container-type: inline-size;
 }
-[data-bm-gallery][data-bm-tile] > :is(tr, .cw-board-item, .list-item, [data-bm-post]):has(.bm-gallery-frame) {
+[data-bm-gallery][data-bm-tile] > :is(tr, li, .cw-board-item, .list-item, [data-bm-post]):has(.bm-gallery-frame) {
     --bm-tile-cover: clamp(56px, 26cqi / var(--bm-board-columns, 1), 88px);
     position: relative !important;
     padding: var(--bm-tile-padding) !important;
@@ -310,7 +310,7 @@ body.dark-mode [data-bm-gallery] .bm-gallery-frame.is-empty {
     justify-content: center !important;
 }
 /* 사이트가 썸네일을 감싼 요소에 지정한 위치가 표지의 기준점이 되지 않도록 한다. */
-[data-bm-gallery][data-bm-tile] > :is(tr, .cw-board-item, .list-item, [data-bm-post]) :has(.bm-gallery-frame) {
+[data-bm-gallery][data-bm-tile] > :is(tr, li, .cw-board-item, .list-item, [data-bm-post]) :has(.bm-gallery-frame) {
     position: static !important;
     transform: none !important;
     overflow: visible !important;
@@ -340,7 +340,7 @@ body.dark-mode [data-bm-gallery] .bm-gallery-frame.is-empty {
     [data-bm-gallery][data-bm-tile]:not([hidden]) {
         --bm-tile-padding: 8px;
     }
-    [data-bm-gallery][data-bm-tile] > :is(tr, .cw-board-item, .list-item, [data-bm-post]):has(.bm-gallery-frame) {
+    [data-bm-gallery][data-bm-tile] > :is(tr, li, .cw-board-item, .list-item, [data-bm-post]):has(.bm-gallery-frame) {
         --bm-tile-cover: 70px;
     }
 }

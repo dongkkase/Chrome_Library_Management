@@ -3492,7 +3492,8 @@ function applyStyles() {
     }
     applyStylesFrame = isBookMatchingEnabled() ? requestAnimationFrame(processChunk) : null;
 
-    if (boardGallery) boardGallery.refresh(isAllowedBoard, useGalleryByDefault, currentStorageData, targets?.items);
+    // 전용 테마와 글별 퀵 버튼의 주소 필터와 별개로, 인식한 게시물 목록에서 보기를 전환한다.
+    boardGallery?.refresh(useGalleryByDefault, currentStorageData, targets?.items);
     SiteTargets.refreshHidden();
 }
 
@@ -3501,7 +3502,7 @@ function syncSiteRuntime() {
     if (runtimeKey === nextKey) return;
     if (runtimeKey) {
         siteObserver?.disconnect();
-        boardGallery?.refresh(false, false, currentStorageData);
+        boardGallery?.clear();
         boardGallery = null;
         clearBookMatching();
         document.getElementById('bm-custom-style')?.remove();
@@ -3513,8 +3514,9 @@ function syncSiteRuntime() {
     runtimeKey = nextKey;
     if (!isTargetSite) return;
 
+    const hasCustomList = customRule?.selector || customRule?.hideSelector;
     const gallerySite = activeConfig?.gallery ? activeConfig
-        : customRule?.selector ? { ...customRule, gallery: 'custom' } : null;
+        : hasCustomList ? { ...customRule, gallery: 'custom' } : null;
     if (gallerySite) {
         boardGallery = BoardGallery.create({
             site: gallerySite,

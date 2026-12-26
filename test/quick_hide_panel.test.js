@@ -226,7 +226,7 @@ test('매칭을 끄면 목록·상세 처리와 예약 프레임을 중지하고
     const calls = [];
     const frame = vm.runInNewContext(`
         const currentStorageData = { matchingEnabled: false };
-        const isDataLoaded = true, isTargetSite = true, isAllowedBoard = true;
+        const isDataLoaded = true, isTargetSite = true, isAllowedBoard = false;
         const globalDetailSelector = 'h1', globalTargetSelector = 'a';
         const globalAllowedDLs = ['gofile'], cachedBookList = [];
         const activeConfig = { url: 'library.example', customJS: () => calls.push('custom') };
@@ -239,7 +239,7 @@ test('매칭을 끄면 목록·상세 처리와 예약 프레임을 중지하고
         applyStylesFrame;
     `, {
         calls,
-        boardGallery: { refresh: (allowed, byDefault) => calls.push(['board', allowed, byDefault]) },
+        boardGallery: { refresh: byDefault => calls.push(['board', byDefault]) },
         SiteTargets: { refreshHidden: () => calls.push('visibility') },
         window: { location: { hostname: 'library.example', href: 'https://library.example' } },
         document: { readyState: 'complete', querySelectorAll: () => assert.fail('상세 매칭을 조회하면 안 됩니다.') },
@@ -251,7 +251,7 @@ test('매칭을 끄면 목록·상세 처리와 예약 프레임을 중지하고
         cancelAnimationFrame: value => calls.push(['cancel', value])
     });
     assert.equal(frame, null);
-    assert.deepEqual(calls, ['custom', 'downloads', ['cancel', 123], 'comments', ['board', true, false], 'visibility']);
+    assert.deepEqual(calls, ['custom', 'downloads', ['cancel', 123], 'comments', ['board', false], 'visibility']);
 });
 
 test('패널 제거 후 재생성해도 저장 이벤트를 기다리지 않고 접기 상태를 유지한다', () => {

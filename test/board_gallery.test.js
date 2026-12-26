@@ -55,7 +55,7 @@ test('게시판 보기 전환과 설정 복원', {
     const match = browser.stdout.match(/<pre id="results">([\s\S]*?)<\/pre>/);
     assert.ok(match, `브라우저 테스트 결과가 없습니다: ${browser.stderr}\n${browser.stdout}`);
     const results = JSON.parse(match[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
-    assert.equal(results.length, 26);
+    assert.equal(results.length, 30);
     for (const result of results) await t.test(result.name, () => assert.equal(result.ok, true, result.error));
 });
 
@@ -406,9 +406,32 @@ async function runBoardTests() {
         (await open(href)).expect('list');
     });
 
-    await check('채팅위키는 목록이 동적으로 나타나거나 교체될 때도 글과 태그를 보존한다', async (open, settings) => {
+    await check('라무의 전용 테마 대상 밖에서도 게시판별로 보기를 바꾸고 제목 퀵 버튼은 기존 범위를 유지한다', async (open, settings) => {
+        Object.assign(settings, { matchingEnabled: true, showListQuickBtn: true, useCustomTheme: true });
+        const base = 'https://lamu.club/bbs/board.php?bo_table=';
+        const page = await open(base + 'D1008');
+        page.expect('list');
+        assert(page.find('.ellipsis .book-badge') && !page.find('.bm-quick-actions.list-actions'),
+            '도서 매칭이 사라졌거나 제목 퀵 버튼이 전용 게시판 밖에 표시됩니다.');
+        await page.choose('gallery');
+        page.expect('gallery');
+        checkFrame(page.find('tbody tr'));
+        await page.choose('tile');
+        page.expect('tile');
+        (await open(base + 'D1008&page=2')).expect('tile');
+        const other = await open(base + 'other');
+        other.expect('list');
+        await other.choose('gallery');
+        other.expect('gallery');
+        page.expect('tile');
+        const themed = await open(base + 'D1007');
+        themed.expect('gallery');
+        assert(themed.find('.bm-quick-actions.list-actions'), '기존 전용 게시판에서 제목 퀵 버튼이 사라졌습니다.');
+    });
+
+    await check('채팅위키는 전용 테마 밖에서 목록이 동적으로 나타나거나 교체될 때도 글과 태그를 보존한다', async (open, settings) => {
         settings.matchingEnabled = true;
-        const page = await open('https://chating.wiki/게시판/남성향/만화-웹툰', '<main></main>');
+        const page = await open('https://chating.wiki/게시판/남성향/자게', '<main></main>');
         assert(!page.find(control), '목록 없는 페이지에 보기 버튼이 표시됩니다.');
         const row = '<div class="cw-board-item"><a class="cw-board-item__title" href="#post"><strong>예시 도서</strong><span class="cw-board-item__tags">만화</span></a><span class="cw-board-item__meta">1분 전</span></div>';
         page.find('main').innerHTML = `<section>${row}${row}</section>`;
@@ -425,6 +448,9 @@ async function runBoardTests() {
         assert(page.find('.cw-board-item__tags').textContent === '만화' && page.find('.cw-board-item__meta').offsetWidth > 0, '태그나 메타정보가 사라졌습니다.');
         await page.choose('list');
         assert(!page.find('.bm-gallery-frame') && title.isConnected, '목록 복귀 시 빈 표지가 남거나 제목 링크가 사라졌습니다.');
+        page.find('main').replaceChildren();
+        await settle();
+        assert(!page.find(control), '게시물 목록이 사라진 뒤 보기 버튼이 남았습니다.');
     });
 
     await check('헬카이브 목록만 전환하고 대상 밖 표에는 보기 버튼을 추가하지 않는다', async open => {
@@ -434,10 +460,33 @@ async function runBoardTests() {
         page.expect('gallery');
         await page.choose('list');
         page.expect('list');
+        const plainTable = '<table><tbody><tr><td><a href="#info">안내</a></td></tr></tbody></table>';
         for (const url of ['https://lamu.club/bbs/board.php?bo_table=other', 'https://ridibooks.com/']) {
-            const other = await open(url);
+            const other = await open(url, plainTable);
             assert(!other.find(control) && display(other.find('tbody')) === 'table-row-group', `${url}의 일반 표가 변경되었습니다.`);
         }
+    });
+
+    await check('헬카이브 카드형 게시물은 표지 링크를 유지하고 목록 복귀 시 원래 배치를 복원한다', async open => {
+        const html = `<ul id="gall_ul"><li>
+            <div class="gall_img"><a href="#post"><img src="${image}"></a></div>
+            <div class="bo_tit"><a href="#post">예시 도서</a></div>
+        </li></ul>`;
+        const page = await open('https://hellkaiv.net/bbs/board.php?bo_table=cards', html);
+        const row = page.find('#gall_ul > li');
+        const thumb = page.find('.gall_img img');
+        const link = thumb.parentElement;
+        for (const view of ['gallery', 'tile']) {
+            await page.choose(view);
+            page.expect(view, '#gall_ul');
+            const cover = checkFrame(row);
+            assert(display(row) === 'flex' && link.contains(cover) && cover.contains(thumb), '카드 표지나 링크가 유실되었습니다.');
+            if (view === 'tile') assert(cover.getBoundingClientRect().right <= page.find('.bo_tit').getBoundingClientRect().left,
+                '타일 표지가 제목 영역을 가립니다.');
+        }
+        await page.choose('list');
+        page.expect('list', '#gall_ul');
+        assert(thumb.parentElement === link && !page.find('.bm-gallery-frame'), '카드 원본이 복원되지 않았습니다.');
     });
 
     const userRule = {
@@ -464,6 +513,35 @@ async function runBoardTests() {
             assert(!!find('h1 .bm-quick-actions') === !!legacy.detailSelector, '이전 상세 제목 등록 여부가 반영되지 않았습니다.');
             assert(!find(control), '게시물 규칙이 없는 사이트에 보기 버튼이 생겼습니다.');
         }
+    });
+
+    await check('사용자 사이트에서 게시물 선택자를 생략하면 목록 제목을 포함하는 기본 행만 전환한다', async (open, settings) => {
+        settings.allowedSites = [{ url: 'library.test', selector: 'a.title' }];
+        const title = '<a class="title" href="/post/1">예시 도서</a>';
+        const html = `<table><tbody><tr><td>${title}</td></tr></tbody></table>`;
+        const page = await open(userHref, html);
+        page.expect('list');
+        await page.choose('tile');
+        page.expect('tile');
+        checkFrame(page.find('tr'), true);
+        (await open(userHref.replace('page=1', 'page=2'), html)).expect('tile');
+        const detail = await open(userHref, `<main>${title}</main>`);
+        assert(detail.find('#bm-quick-dock') && !detail.find(control) && !detail.find('[data-bm-gallery]'),
+            '게시물 행이 없는 화면에 보기 전환이나 저장된 타일 배치가 적용되었습니다.');
+    });
+
+    await check('사용자 게시물 영역의 링크를 제목으로 인식하고 규칙을 지우면 원래 목록으로 복원한다', async (open, settings, local) => {
+        settings.allowedSites = [{ url: 'library.test', hideSelector: '.entry' }];
+        const html = '<main><article class="entry"><a href="https://m.library.test/post/1">예시 도서</a></article></main>';
+        const page = await open(userHref, html);
+        await page.choose('gallery');
+        page.expect('gallery', 'main');
+        assert(checkFrame(page.find('.entry'), true).href === page.find('.entry > a:not(.bm-gallery-frame)').href,
+            '게시물 안의 링크가 표지에 연결되지 않았습니다.');
+        await local.set({ allowedSites: ['library.test'] });
+        await settle();
+        assert(page.find('#bm-quick-dock') && !page.find(control) && !page.find('[data-bm-gallery], .bm-gallery-frame'),
+            '게시물 규칙을 지운 뒤에도 보기 전환이나 표지가 남았습니다.');
     });
 
     const dcHost = 'gall.dcinside.com';
