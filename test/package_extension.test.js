@@ -21,8 +21,8 @@ const packageFiles = [
     'db.js', 'dexie.min.js', 'background.js', 'common.js', 'content.js',
     'google-drive.js', 'google-sync.js', 'google-sync-ui.js', 'download-book-update.js', 'buzzheavier-download.js', 'kio-download.js',
     'file-backup.js', 'file-backup-ui.js', 'file-backup-offscreen.html', 'file-backup-offscreen.js',
-    'site-rules.js',
-    'book-ui.js', 'book-ui.css', 'book-shortcuts.js', 'icon.png', 'manifest.json',
+    'site-rules.js', 'site-targets.js', 'site-picker.js', 'site-manager.js',
+    'book-ui.js', 'book-ui.css', 'book-shortcuts.js', 'board-gallery.js', 'board-gallery.css', 'icon.png', 'manifest.json',
     'options.html', 'options.css', 'options.js', 'help.html', 'help.css',
     'help.js', 'help-navigation.js', 'author.json', 'category-ui.js', 'category-ui.css', 'library-motion.js', 'button-ui.js'
 ];
@@ -142,6 +142,8 @@ test('직접 설치 패키지는 검증된 PEM 공개 키를 포함하고 웹스
     assert.ok(entries.includes('vendor/anime.umd.min.js'));
     assert.ok(entries.includes('vendor/motion-LICENSE.md'));
     assert.ok(entries.includes('book-shortcuts.js'));
+    assert.ok(entries.includes('board-gallery.js'));
+    assert.ok(entries.includes('board-gallery.css'));
     assert.ok(entries.includes('download-book-update.js'));
     assert.ok(entries.includes('buzzheavier-download.js'));
     assert.ok(entries.includes('kio-download.js'));

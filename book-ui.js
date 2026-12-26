@@ -209,6 +209,36 @@ const BookMatchUI = (() => {
         button.replaceChildren(icon);
     }
 
+    const boardColumnCounts = Array.from({ length: 10 }, (_, i) => i + 1);
+
+    function setBoardView(control, mode) {
+        if (!control) return;
+        for (const button of control.children) {
+            const pressed = String(button.dataset.view === mode);
+            if (button.getAttribute('aria-pressed') !== pressed) button.setAttribute('aria-pressed', pressed);
+        }
+    }
+
+    function createBoardViewControl(onChange) {
+        const control = document.createElement('div');
+        control.className = 'bm-board-view';
+        control.setAttribute('role', 'group');
+        control.setAttribute('aria-label', '게시판 보기 방식');
+        for (const [mode, label] of [['list', '목록'], ['gallery', '갤러리'], ['tile', '타일']]) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.dataset.view = mode;
+            button.textContent = label;
+            button.title = `${label} 보기`;
+            button.addEventListener('click', () => {
+                if (button.getAttribute('aria-pressed') !== 'true') onChange(mode);
+            });
+            control.appendChild(button);
+        }
+        setBoardView(control, 'list');
+        return control;
+    }
+
     function setHidePanelCollapsed(panel, value) {
         if (!panel) return;
         const collapsed = value === true;
@@ -357,5 +387,5 @@ const BookMatchUI = (() => {
             </div>`;
     }
 
-    return { getPresentation, getMatchPresentation, getSiteResolution, getUpgrades, shouldHidePost, displayMatchScore, matchScoreHtml, createHidePanel, setHidePanelCollapsed, setHidePanelMatchingEnabled, quickActionsStyle, quickButtonStyle, quickButtons, getQuickPreferences, getQuickSettingsSignature, renderQuickButtonContent, missingPopoverStyle, missingPopoverHtml };
+    return { getPresentation, getMatchPresentation, getSiteResolution, getUpgrades, shouldHidePost, displayMatchScore, matchScoreHtml, boardColumnCounts, createBoardViewControl, setBoardView, createHidePanel, setHidePanelCollapsed, setHidePanelMatchingEnabled, quickActionsStyle, quickButtonStyle, quickButtons, getQuickPreferences, getQuickSettingsSignature, renderQuickButtonContent, missingPopoverStyle, missingPopoverHtml };
 })();

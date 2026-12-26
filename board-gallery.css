@@ -1,0 +1,346 @@
+/* 목록의 원래 행과 링크를 그대로 사용한다. */
+table:has(> tbody[data-bm-gallery]) {
+    display: block;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+}
+table:has(> tbody[data-bm-gallery]) > :is(thead, colgroup) {
+    display: none !important;
+}
+[data-bm-gallery]:not([hidden]) {
+    --bm-gallery-line: color-mix(in srgb, currentColor 15%, transparent);
+    --bm-gallery-fill: color-mix(in srgb, currentColor 3%, transparent);
+    --bm-grid-gap: 14px;
+    --bm-auto-width: 236px;
+    --bm-min-width: 136px;
+    /* 지정한 열 수에서 간격을 뺀 카드 폭을 구한다. 열 수가 없으면 기존 자동 폭을 사용한다. */
+    --bm-column-width: calc((100% + var(--bm-grid-gap)) / var(--bm-board-columns) - var(--bm-grid-gap));
+    --bm-card-width: max(var(--bm-min-width), var(--bm-column-width, var(--bm-auto-width)));
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--bm-card-width)), 1fr)) !important;
+    gap: var(--bm-grid-gap) !important;
+    align-items: start !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding: 10px 0 !important;
+}
+tbody[data-bm-gallery]:not([hidden]) {
+    display: grid !important;
+}
+[data-bm-gallery]:not([data-bm-gallery="custom"]) > :not(tr, .cw-board-item, .list-item),
+[data-bm-gallery]:not([data-bm-gallery="custom"]) > :is(.bo_notice, .list-notice, .is-notice, tr:has(> td[colspan])),
+[data-bm-gallery="custom"] > :not([data-bm-post]) {
+    grid-column: 1 / -1;
+}
+[data-bm-gallery]:not([data-bm-gallery="custom"]) > :is(tr, .cw-board-item, .list-item):not([hidden]),
+[data-bm-gallery="custom"] > [data-bm-post]:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap !important;
+    align-self: start !important;
+    align-items: flex-start !important;
+    align-content: flex-start !important;
+    justify-content: flex-start !important;
+    gap: 6px 10px !important;
+    box-sizing: border-box !important;
+    width: auto !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 12px !important;
+    border: 1px solid var(--bm-gallery-line) !important;
+    border-radius: 12px !important;
+    background: var(--bm-gallery-fill) !important;
+    box-shadow: 0 2px 5px rgba(25, 42, 75, .05);
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+[data-bm-gallery] > :is(tr, .cw-board-item, .list-item, [data-bm-post]):is(:hover, :focus-within) {
+    border-color: #7394eb !important;
+    box-shadow: 0 3px 12px rgba(54, 94, 220, .13);
+}
+[data-bm-gallery] > tr > td {
+    order: 2;
+    font-size: 12px;
+}
+/* 원래 표의 고정 열 너비와 셀 여백이 카드 안에서도 남지 않도록 한다. */
+:is(#fboardlist, .tbl_head01) tbody[data-bm-gallery] > tr > td,
+[data-bm-gallery="custom"] > tr[data-bm-post] > td {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    text-align: left !important;
+}
+[data-bm-gallery] > tr > td:not(.list-subject, .td_subject, :has(.list-subject, .bo_tit, .bm-gallery-cover)) {
+    flex: 0 1 max-content !important;
+    line-height: 1.45 !important;
+    overflow-wrap: anywhere;
+}
+[data-bm-gallery="tcafe"] > tr > td:first-child:not([colspan], .list-subject, :has(input, .list-subject, .bm-gallery-cover)),
+[data-bm-gallery="gnuboard"] > tr > .td_num,
+[data-bm-gallery] .bm-author-summary {
+    display: none !important;
+}
+[data-bm-gallery="tcafe"] > tr > td:nth-child(6)::before { content: "조회 "; }
+[data-bm-gallery="tcafe"] > tr > td:nth-child(7)::before { content: "추천 "; }
+[data-bm-gallery] > tr > :is(.list-subject, .td_subject, td:has(.list-subject, .bo_tit)),
+[data-bm-gallery] > .list-item > .list-subject {
+    order: 1;
+    flex: 0 0 100% !important;
+    width: 100% !important;
+    font-size: 14px;
+}
+[data-bm-gallery] > tr > td:has(.bm-gallery-cover):not(.list-subject, .td_subject) {
+    order: 0;
+    flex: 0 0 100%;
+}
+[data-bm-gallery] :is(.list-subject, .bo_tit, .cw-board-item__title, .cw-board-item__headline, .cw-board-item__headline strong),
+[data-bm-gallery] :is(.list-subject, .bo_tit, .cw-board-item__headline) a {
+    float: none !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    line-height: 1.55 !important;
+    -webkit-line-clamp: unset !important;
+}
+[data-bm-gallery] :is(.list-subject, .bo_tit) a:not(:has(.bm-gallery-cover)),
+[data-bm-gallery] .cw-board-item__headline strong {
+    font-size: 15px;
+    font-weight: 600;
+}
+[data-bm-gallery]:where(:not([data-bm-gallery="custom"])) :is(.board-thumbnail, .cw-board-item__thumbnail, .list-subject > div, a:not(.cw-board-item)):has(.bm-gallery-cover) {
+    display: block !important;
+    float: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+}
+[data-bm-gallery] .bm-gallery-frame {
+    position: relative !important;
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    box-sizing: border-box !important;
+    isolation: isolate;
+    overflow: hidden !important;
+    float: none !important;
+    width: 100% !important;
+    height: auto !important;
+    aspect-ratio: 2 / 3 !important;
+    max-height: none !important;
+    background: var(--bm-gallery-fill) !important;
+    border-radius: 7px !important;
+    margin: 0 0 7px !important;
+    padding: 0 !important;
+}
+[data-bm-gallery] > :is(.cw-board-item, .list-item) > .bm-gallery-frame {
+    margin-bottom: 0 !important;
+}
+[data-bm-gallery] .bm-gallery-frame.has-backdrop::before {
+    content: "";
+    position: absolute;
+    inset: -20px;
+    background: var(--bm-cover-backdrop) center / cover no-repeat;
+    filter: blur(14px) brightness(.85);
+    pointer-events: none;
+}
+[data-bm-gallery] .bm-gallery-frame img.bm-gallery-cover {
+    position: absolute !important;
+    inset: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: contain !important;
+    object-position: center !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+}
+[data-bm-gallery] .bm-gallery-frame.is-empty {
+    color: #5d6c82;
+    background: linear-gradient(145deg, #f0f3f8, #e4eaf2) !important;
+}
+body.dark-mode [data-bm-gallery] .bm-gallery-frame.is-empty {
+    color: #a1aec2;
+    background: linear-gradient(145deg, #27344a, #1e293b) !important;
+}
+[data-bm-gallery] .bm-gallery-frame.is-empty img.bm-gallery-cover {
+    visibility: hidden !important;
+}
+[data-bm-gallery] .bm-gallery-frame.is-empty::before {
+    content: "";
+    width: 34px;
+    height: 44px;
+    border: 2px solid currentColor;
+    border-radius: 5px 3px 3px 5px;
+    background: linear-gradient(currentColor, currentColor) 6px center / 2px 100% no-repeat,
+        linear-gradient(currentColor, currentColor) 13px 10px / 15px 2px no-repeat,
+        linear-gradient(currentColor, currentColor) 13px 16px / 10px 2px no-repeat;
+    opacity: .7;
+}
+[data-bm-gallery] .bm-gallery-frame.is-empty::after {
+    content: "NO IMAGE";
+    font: 600 12px/1.4 system-ui, sans-serif;
+    letter-spacing: .12em;
+}
+[data-bm-gallery="wiki"] > .cw-board-item {
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+}
+[data-bm-gallery="wiki"] :is(.cw-board-item__title, .cw-board-item__meta, .cw-board-item__tags):not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+    min-width: 0;
+    width: 100%;
+    gap: 4px;
+    white-space: normal;
+    overflow: visible;
+}
+[data-bm-gallery="wiki"] .cw-board-item__headline {
+    flex: 0 0 100%;
+}
+[data-bm-gallery="wiki"] .cw-board-item__meta:not([hidden]) {
+    margin: 0 !important;
+    padding: 6px 0 0 !important;
+    border-top: 1px solid var(--bm-gallery-line);
+    gap: 10px;
+    font-size: 12px;
+}
+[data-bm-gallery="wiki"] .cw-board-item__material-tags {
+    margin-inline-start: 0 !important;
+    flex-wrap: wrap !important;
+}
+[data-bm-gallery="wiki"] .cw-board-item__title > .book-badge:not(:has(.bm-match-candidate)) {
+    display: inline-block !important;
+    margin-inline-start: 0 !important;
+}
+[data-bm-gallery] .book-badge {
+    box-sizing: border-box;
+    max-width: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+}
+[data-bm-gallery] .bm-badge-br.list-br {
+    display: none !important;
+}
+[data-bm-gallery] .bm-quick-actions.list-actions:not([hidden]) {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    gap: 4px !important;
+    overflow: visible !important;
+}
+[data-bm-gallery="wiki"] .bm-quick-actions.list-actions {
+    margin-top: 0 !important;
+}
+
+/* 사용자 게시판의 원본 표지와 게시물 링크는 목록으로 전환할 때 그대로 복원한다. */
+[data-bm-gallery="custom"]:not([hidden]) {
+    display: grid !important;
+}
+[data-bm-gallery="custom"] > [data-bm-post]:not([hidden]) {
+    display: flex;
+    list-style: none !important;
+    float: none !important;
+    max-width: none !important;
+    overflow: visible !important;
+}
+[data-bm-gallery="custom"] [data-bm-source] {
+    display: none !important;
+}
+[data-bm-gallery="custom"] > [data-bm-post] > .bm-gallery-frame {
+    order: -1 !important;
+    margin: 0 !important;
+    text-decoration: none !important;
+}
+[data-bm-gallery="custom"] [data-bm-post-title],
+[data-bm-gallery="custom"] > [data-bm-post] > :has([data-bm-post-title]) {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    flex-basis: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    -webkit-line-clamp: unset !important;
+}
+
+/* 타일은 갤러리와 표지·링크를 공유하고 왼쪽에 표지 공간만 확보한다. */
+[data-bm-gallery][data-bm-tile]:not([hidden]) {
+    --bm-grid-gap: 10px;
+    --bm-auto-width: 340px;
+    --bm-min-width: 184px;
+    --bm-tile-padding: 10px;
+    container-type: inline-size;
+}
+[data-bm-gallery][data-bm-tile] > :is(tr, .cw-board-item, .list-item, [data-bm-post]):has(.bm-gallery-frame) {
+    --bm-tile-cover: clamp(56px, 26cqi / var(--bm-board-columns, 1), 88px);
+    position: relative !important;
+    padding: var(--bm-tile-padding) !important;
+    padding-left: calc(var(--bm-tile-padding) + var(--bm-tile-cover) + 12px) !important;
+    min-height: calc(var(--bm-tile-cover) * 1.5 + var(--bm-tile-padding) * 2 + 2px) !important;
+    align-content: center !important;
+}
+[data-bm-gallery="wiki"][data-bm-tile] > .cw-board-item:has(.bm-gallery-frame) {
+    justify-content: center !important;
+}
+/* 사이트가 썸네일을 감싼 요소에 지정한 위치가 표지의 기준점이 되지 않도록 한다. */
+[data-bm-gallery][data-bm-tile] > :is(tr, .cw-board-item, .list-item, [data-bm-post]) :has(.bm-gallery-frame) {
+    position: static !important;
+    transform: none !important;
+    overflow: visible !important;
+}
+[data-bm-gallery][data-bm-tile] > tr > td:has(.bm-gallery-cover):not(.list-subject, .td_subject, :has(.list-subject, .bo_tit)) {
+    display: contents;
+}
+[data-bm-gallery][data-bm-tile] .bm-gallery-frame {
+    position: absolute !important;
+    top: var(--bm-tile-padding) !important;
+    left: var(--bm-tile-padding) !important;
+    width: var(--bm-tile-cover) !important;
+    margin: 0 !important;
+    gap: 9px;
+}
+[data-bm-gallery][data-bm-tile] .bm-gallery-frame.is-empty::before {
+    width: 24px;
+    height: 31px;
+    background-size: 2px 100%, 10px 2px, 7px 2px;
+    background-position: 4px center, 9px 7px, 9px 12px;
+}
+[data-bm-gallery][data-bm-tile] .bm-gallery-frame.is-empty::after {
+    font-size: 9px;
+    letter-spacing: .06em;
+}
+@media (max-width: 480px) {
+    [data-bm-gallery][data-bm-tile]:not([hidden]) {
+        --bm-tile-padding: 8px;
+    }
+    [data-bm-gallery][data-bm-tile] > :is(tr, .cw-board-item, .list-item, [data-bm-post]):has(.bm-gallery-frame) {
+        --bm-tile-cover: 70px;
+    }
+}

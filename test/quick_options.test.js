@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 const optionsSource = fs.readFileSync(path.join(root, 'options.js'), 'utf8');
 const bookUiSource = fs.readFileSync(path.join(root, 'book-ui.js'), 'utf8');
-const start = optionsSource.indexOf('function initializeQuickButtonSettings()');
+const start = optionsSource.indexOf('async function initializeBoardColumnSettings()');
 const end = optionsSource.indexOf('function requestRuntimeResult(', start);
 const quickSettingsSource = optionsSource.slice(start, end);
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -30,11 +30,12 @@ function createHarness(initial = {}, overrides = {}) {
         get id() { return this._id; }
         append(...children) { this.children.push(...children); }
         appendChild(child) { this.append(child); }
+        add(option) { this.append(option); }
         setAttribute(name, value) { this.attributes[name] = value; }
         getAttribute(name) { return this.attributes[name] ?? null; }
         addEventListener(type, callback) { this.listeners[type] = callback; }
     }
-    for (const id of ['quickButtonVisibilityControls', 'quickButtonSettingsStatus', 'showListQuickBtnCheckbox', 'showListQuickBtnHoverCheckbox', 'quickButtonsCompactCheckbox', 'quickButtonsMiniCheckbox', 'quickMiniSettingsPanel']) {
+    for (const id of ['galleryColumns', 'tileColumns', 'quickButtonVisibilityControls', 'quickButtonSettingsStatus', 'showListQuickBtnCheckbox', 'showListQuickBtnHoverCheckbox', 'quickButtonsCompactCheckbox', 'quickButtonsMiniCheckbox', 'quickMiniSettingsPanel']) {
         const element = new Element();
         element.id = id;
     }
@@ -56,6 +57,9 @@ function createHarness(initial = {}, overrides = {}) {
             createElement: () => new Element()
         },
         console: { error() {} },
+        Option: class {
+            constructor(text, value) { Object.assign(this, { text, value }); }
+        },
         LibraryMotion: {
             createSlidePanel(panel, { focusTarget }) {
                 assert.equal(panel, miniPanel);
@@ -91,6 +95,7 @@ function createHarness(initial = {}, overrides = {}) {
     vm.runInContext(`${bookUiSource}\n${quickSettingsSource}`, context);
     return {
         elements, stored, writes, emit, slideCalls,
+        initializeColumns: () => context.initializeBoardColumnSettings(),
         initialize: () => context.initializeQuickButtonSettings(),
         failWrite: () => { failNextWrite = true; },
         change(id, value) {
@@ -101,6 +106,33 @@ function createHarness(initial = {}, overrides = {}) {
         }
     };
 }
+
+test('갤러리와 타일은 한 줄에 표시할 게시물 수를 따로 저장하고 저장 실패와 설정 삭제를 반영한다', async () => {
+    const errors = [];
+    const harness = createHarness({ tileColumns: 3 }, { showInfoToast: message => errors.push(message) });
+    await harness.initializeColumns();
+    const { galleryColumns, tileColumns } = harness.elements;
+    assert.equal(galleryColumns.value, '0');
+    assert.equal(tileColumns.value, '3');
+    for (const select of [galleryColumns, tileColumns]) {
+        assert.deepEqual(select.children.map(option => Number(option.value)), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    }
+    galleryColumns.value = '5';
+    await galleryColumns.listeners.change();
+    assert.deepEqual(harness.writes, [{ galleryColumns: 5 }]);
+    harness.failWrite();
+    galleryColumns.value = '7';
+    await galleryColumns.listeners.change();
+    assert.equal(galleryColumns.value, '5');
+    assert.equal(galleryColumns.disabled, false);
+    assert.match(errors[0], /저장하지 못했습니다/);
+    tileColumns.value = '0';
+    await tileColumns.listeners.change();
+    assert.deepEqual(harness.stored, { galleryColumns: 5, tileColumns: 0 });
+    harness.emit({ galleryColumns: {}, tileColumns: { newValue: 10 } });
+    assert.equal(galleryColumns.value, '0');
+    assert.equal(tileColumns.value, '10');
+});
 
 function assertMiniPanel(harness, expanded) {
     const { quickMiniSettingsPanel: panel, quickButtonsCompactCheckbox: parent } = harness.elements;

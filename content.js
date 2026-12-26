@@ -1,5 +1,5 @@
 // [사이트 분리 로직] 사이트별로 허용할 다운로드 모듈을 제한합니다.
-const BM_STORAGE_DEFAULTS = { allowedSites: [], missingVolsMap: {}, titleCorrections: {}, editionKeywords: getDefaultEditionKeywords(), filterWords: [], bookStoreChange: null, showDownloadUI: true, hideUselessComments: true, connectEverything: false, showListQuickBtn: false, showListQuickBtnHover: false, quickButtonVisibility: {}, quickButtonsCompact: false, quickButtonsMini: false, useCustomTheme: false, supportSingleChar: false, hideExclude: false, hideComplete: false, hideIncomplete: false, hideTranslate: false, hideNew: false, hideQuickMenu: false, quickHidePanelCollapsed: false, matchingEnabled: true };
+const BM_STORAGE_DEFAULTS = { allowedSites: [], missingVolsMap: {}, titleCorrections: {}, editionKeywords: getDefaultEditionKeywords(), filterWords: [], bookStoreChange: null, showDownloadUI: true, hideUselessComments: true, connectEverything: false, showListQuickBtn: false, showListQuickBtnHover: false, quickButtonVisibility: {}, quickButtonsCompact: false, quickButtonsMini: false, useCustomTheme: false, galleryColumns: 0, tileColumns: 0, supportSingleChar: false, hideExclude: false, hideComplete: false, hideIncomplete: false, hideTranslate: false, hideNew: false, hideQuickMenu: false, quickHidePanelCollapsed: false, matchingEnabled: true };
 
 function isExtensionContextValid() {
     try {
@@ -150,54 +150,12 @@ const PRE_DEFINED_SITES = [
     selector: ".board-hot-posts, #fboardlist .list-subject",
     thumbSelector: "img", 
     excludeThumbSelector: ".board-thumbnail",
-    hideSelector: "tr",
+    hideSelector: "tr, #fboardlist .list-item",
     allowedDLs: ["giga", "gofile", "transfer", "buzzheavier", "kio"],
     autoConfirmKeywords: ["포인트", "열람"], 
-    boardFilter: /[?&]bo_table=D2002|D2003(?:&|#|$)/i,
+    boardFilter: /[?&]bo_table=(?:D2002|D2003)(?:&|#|$)/i,
     boardFilter2: /[?&]bo_table=(?:D1007|D1104|D1103|D1201|D1102|D1101|D1011|D2001|D1106)(?:&|#|$)/i,
-    boardCss2: `
-        #fboardlist table { display: block !important; width: 100%; }
-        #fboardlist thead { display: none !important; }
-        #fboardlist tbody { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; padding: 10px 0; align-items: stretch !important; }
-        #fboardlist tr { display: flex !important; flex-direction: row !important; flex-wrap: wrap !important; align-content: flex-start !important; align-items: flex-start !important; background-color: #ffffff; border: 1px solid #e0e0e0 !important; border-radius: 8px; padding: 12px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05); transition: transform 0.2s ease, box-shadow 0.2s ease; box-sizing: border-box !important; height: 100% !important; }
-
-        #fboardlist tr:hover { transform: translateY(-4px); box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1); }
-
-        #fboardlist td { display: block !important; text-align: left !important; border: none !important; padding: 0 !important; font-size: 13px; box-sizing: border-box !important; }
-        #fboardlist td:nth-child(1) { display: none !important; }
-
-        #fboardlist td:nth-child(3) { order: 1; width: 100% !important; flex-basis: 100% !important; margin-bottom: 8px !important; }
-
-        #fboardlist td:nth-child(3) > div,
-        #fboardlist td:nth-child(3) > a:has(img) { float: none !important; display: block !important; width: 100% !important; max-height: none !important; height: auto !important; overflow: visible !important; }
-
-        #fboardlist td:nth-child(3) span { display: inline !important; width: auto !important; float: none !important; margin-left: 4px !important; }
-        #fboardlist td:nth-child(3) img:not([src*="icon"]){ display: block !important; width: 100% !important; height: 220px !important; min-height: 220px !important; max-height: 220px !important; object-fit: cover !important; border-radius: 6px !important; background-color: #f5f5f5 !important; margin: 0 0 10px 0 !important; padding: 0 !important; border: none !important; flex-shrink: 0 !important; }
-
-        #fboardlist td:nth-child(3) img[src*="icon"]{ width: auto !important; height: auto !important; min-height: 0 !important; display: inline-block !important; margin: 0 2px !important; }
-
-        #fboardlist td:nth-child(3) a.bo_tit,
-        #fboardlist td:nth-child(3) a:not(:has(img)) { display: inline !important; font-weight: 600 !important; font-size: 14px !important; line-height: 1.4 !important; color: #333 !important; text-decoration: none !important; white-space: normal !important; }
-
-        #fboardlist td:nth-child(2),
-        #fboardlist td:nth-child(4),
-        #fboardlist td:nth-child(5),
-        #fboardlist td:nth-child(6),
-        #fboardlist td:nth-child(7) { order: 2; width: auto !important; flex-basis: auto !important; margin-right: 8px !important; font-size: 12px !important; display: inline-block !important; margin-top: 0 !important; margin-bottom: 0 !important; }
-
-        #fboardlist td:nth-child(2) { color: #007bff !important; font-weight: bold !important; }
-
-        #fboardlist td:nth-child(4),
-        #fboardlist td:nth-child(5),
-        #fboardlist td:nth-child(6),
-        #fboardlist td:nth-child(7) { color: #888888 !important; }
-
-        #fboardlist td:nth-child(6)::before { content: "조회 "; }
-        #fboardlist td:nth-child(7)::before { content: "추천 "; }        
-    `,
-    boardJS2: () => {
-        observeBoardJS2Targets();
-    },
+    gallery: "tcafe",
     commentSelector: ".media-content",
     commentWrapperSelector: ".media",
     
@@ -244,15 +202,14 @@ const PRE_DEFINED_SITES = [
     themeCss: `
         @import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
         
-        #fboardlist table th:nth-child(1),#fboardlist table td:nth-child(1),
-        #fboardlist table th:nth-child(4), #fboardlist table td:nth-child(4),
-        #fboardlist table th:nth-child(6), #fboardlist table td:nth-child(6),
-        #fboardlist table th:nth-child(7), #fboardlist table td:nth-child(7) {
+        :root:not(:has(> #bm-site-picker[data-bm-show-columns])) #fboardlist table:not(:has(> tbody[data-bm-gallery])) :is(th, td):is(:nth-child(1), :nth-child(4), :nth-child(6), :nth-child(7)) {
             display: none !important;
         }
             
-        .div-table.table > tbody > tr > td,
-        #fboardlist table  td{padding:12px 8px !important;border-bottom: 1px solid #ddd;}
+        :is(.div-table.table, #fboardlist table) > tbody:not([data-bm-gallery]) > tr > td {
+            padding: 12px 8px !important;
+            border-bottom: 1px solid #ddd;
+        }
         table.list-pc .list-subject a,
         #fboardlist .list-subject a{font-family: "Jua", sans-serif;}
         #fboardlist .list-subject a button{font-weight:400 !important;}
@@ -282,58 +239,16 @@ const PRE_DEFINED_SITES = [
     detailSelector: ".view-wrap > h1",
     thumbSelector: "img", 
     excludeThumbSelector: ".board-thumbnail",
-    hideSelector: "tr",
+    hideSelector: "tr, #fboardlist .list-item",
     translationDetector: link => {
         const rowText = link.closest('tr')?.textContent || '';
         return /번역|(^|[^a-z])ai(?=$|[^a-z])/i.test(rowText);
     },
     allowedDLs: ["giga", "gofile", "transfer", "buzzheavier", "kio"],
     autoConfirmKeywords: ["포인트", "열람"], 
-    boardFilter: /[?&]bo_table=D2002|D2003(?:&|#|$)/i,
+    boardFilter: /[?&]bo_table=(?:D2002|D2003)(?:&|#|$)/i,
     boardFilter2: /[?&]bo_table=(?:D1007|D1104|D1103|D1201|D1102|D1101|D1011|D2001|D1106)(?:&|#|$)/i,
-    boardCss2: `
-        #fboardlist table { display: block !important; width: 100%; }
-        #fboardlist thead { display: none !important; }
-        #fboardlist tbody { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; padding: 10px 0; align-items: stretch !important; }
-        #fboardlist tr { display: flex !important; flex-direction: row !important; flex-wrap: wrap !important; align-content: flex-start !important; align-items: flex-start !important; background-color: #ffffff; border: 1px solid #e0e0e0 !important; border-radius: 8px; padding: 12px; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05); transition: transform 0.2s ease, box-shadow 0.2s ease; box-sizing: border-box !important; height: 100% !important; }
-
-        #fboardlist tr:hover { transform: translateY(-4px); box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1); }
-
-        #fboardlist td { display: block !important; text-align: left !important; border: none !important; padding: 0 !important; font-size: 13px; box-sizing: border-box !important; }
-        #fboardlist td:nth-child(1) { display: none !important; }
-
-        #fboardlist td:nth-child(3) { order: 1; width: 100% !important; flex-basis: 100% !important; margin-bottom: 8px !important; }
-
-        #fboardlist td:nth-child(3) > div,
-        #fboardlist td:nth-child(3) > a:has(img) { float: none !important; display: block !important; width: 100% !important; max-height: none !important; height: auto !important; overflow: visible !important; }
-
-        #fboardlist td:nth-child(3) span { display: inline !important; width: auto !important; float: none !important; margin-left: 4px !important; }
-        #fboardlist td:nth-child(3) img:not([src*="icon"]){ display: block !important; width: 100% !important; height: 220px !important; min-height: 220px !important; max-height: 220px !important; object-fit: cover !important; border-radius: 6px !important; background-color: #f5f5f5 !important; margin: 0 0 10px 0 !important; padding: 0 !important; border: none !important; flex-shrink: 0 !important; }
-
-        #fboardlist td:nth-child(3) img[src*="icon"]{ width: auto !important; height: auto !important; min-height: 0 !important; display: inline-block !important; margin: 0 2px !important; }
-
-        #fboardlist td:nth-child(3) a.bo_tit,
-        #fboardlist td:nth-child(3) a:not(:has(img)) { display: inline !important; font-weight: 600 !important; font-size: 14px !important; line-height: 1.4 !important; color: #333 !important; text-decoration: none !important; white-space: normal !important; }
-
-        #fboardlist td:nth-child(2),
-        #fboardlist td:nth-child(4),
-        #fboardlist td:nth-child(5),
-        #fboardlist td:nth-child(6),
-        #fboardlist td:nth-child(7) { order: 2; width: auto !important; flex-basis: auto !important; margin-right: 8px !important; font-size: 12px !important; display: inline-block !important; margin-top: 0 !important; margin-bottom: 0 !important; }
-
-        #fboardlist td:nth-child(2) { color: #007bff !important; font-weight: bold !important; }
-
-        #fboardlist td:nth-child(4),
-        #fboardlist td:nth-child(5),
-        #fboardlist td:nth-child(6),
-        #fboardlist td:nth-child(7) { color: #888888 !important; }
-
-        #fboardlist td:nth-child(6)::before { content: "조회 "; }
-        #fboardlist td:nth-child(7)::before { content: "추천 "; }        
-    `,
-    boardJS2: () => {
-        observeBoardJS2Targets();
-    },
+    gallery: "tcafe",
     commentSelector: ".media-content",
     commentWrapperSelector: ".media",
     
@@ -380,15 +295,15 @@ const PRE_DEFINED_SITES = [
     themeCss: `
         @import url('https://fonts.googleapis.com/css2?family=Jua&display=swap');
         
-        #fboardlist table th:nth-child(1),#fboardlist table td:nth-child(1),
-        #fboardlist table th:nth-child(4), #fboardlist table td:nth-child(4),
-        #fboardlist table th:nth-child(6), #fboardlist table td:nth-child(6),
-        #fboardlist table th:nth-child(7), #fboardlist table td:nth-child(7) {
+        :root:not(:has(> #bm-site-picker[data-bm-show-columns])) #fboardlist table:not(:has(> tbody[data-bm-gallery]))
+        :is(th, td):is(:nth-child(1), :nth-child(4), :nth-child(6), :nth-child(7)):not([data-bm-theme-visible], :has([data-bm-theme-visible])) {
             display: none !important;
         }
             
-        .div-table.table > tbody > tr > td,
-        #fboardlist table  td{padding:12px 8px !important;border-bottom: 1px solid #ddd;}
+        :is(.div-table.table, #fboardlist table) > tbody:not([data-bm-gallery]) > tr > td {
+            padding: 12px 8px !important;
+            border-bottom: 1px solid #ddd;
+        }
         table.list-pc .list-subject a,
         #fboardlist .list-subject a{font-family: "Jua", sans-serif;}
         #fboardlist .list-subject a button{font-weight:400 !important;}
@@ -453,6 +368,7 @@ const PRE_DEFINED_SITES = [
     selector: "a.cw-board-item, .cw-board-item > a.cw-board-item__title, .cw-board-item > .cw-board-item__title a.cw-material-evaluation-title-link",
     detailSelector: ".cw-article-header > h1",
     hideSelector: ".cw-board-item",
+    gallery: "wiki",
     translationDetector: link => /번역/.test((link.closest('.cw-board-item') || link).getAttribute('data-attributes') || ''),
     allowedDLs: ["giga", "gofile", "transfer", "buzzheavier", "kio"],
     autoConfirmKeywords: ["자료 이용권을 받을까요?"], 
@@ -517,7 +433,8 @@ const PRE_DEFINED_SITES = [
 { 
     url: "hellkaiv.net", 
     selector: "#gall_ul .bo_tit, .tbl_head01 .bo_tit",
-    hideSelector: "li",
+    hideSelector: ".tbl_head01 tr, li",
+    gallery: "gnuboard",
     autoConfirmKeywords: ["링크", "발급"], 
     allowedDLs: ["giga", "gofile", "hk", "buzzheavier", "kio"],
     customCss: `
@@ -559,9 +476,13 @@ let isHideQuickMenu = false;
 let globalCustomCss = '';
 let globalSiteCss = '';
 let globalThemeCss = '';
-let globalBoardCss2 = '';
-let globalBoardJS2 = null;
-let isBoardJS2Executed = false;
+let boardGallery = null;
+let currentBoardUrl = '';
+let useGalleryByDefault = false;
+let customRule = null;
+let activeConfig = null;
+let siteObserver = null;
+let runtimeKey = '';
 
 let isTargetSite = false;
 let exactMatchCache = {};
@@ -591,7 +512,10 @@ let isRightClickedContextCaptureInstalled = false;
 
 let isDownloadUIEnabled = false;
 
-const bookShortcuts = BookShortcuts.create({ sites: PRE_DEFINED_SITES, isContextValid: isExtensionContextValid });
+const bookShortcuts = BookShortcuts.create({
+    sites: PRE_DEFINED_SITES,
+    isContextValid: () => isExtensionContextValid() && isTargetSite && !document.getElementById('bm-site-picker')
+});
 safeStorageGet({ enableShortcuts: false }, (data) => {
     bookShortcuts.setEnabled(data.enableShortcuts);
 });
@@ -617,15 +541,6 @@ let isCustomThemeEnabled = false;
 let isAllowedBoard = true;
 let isSupportSingleCharEnabled = false;
 let isHideUselessCommentsEnabled = true;
-let isBoardJS2Initialized = false;
-let boardJS2Observer = null;
-let boardJS2TargetsQueue = [];
-let boardJS2PendingProcessTimer = null;
-let boardJS2IsProcessing = false;
-let isBoardJS2Scheduled = false;
-const boardJS2BatchSize = 4;
-const boardJS2ProcessDelay = 120;
-const boardJS2TargetSelector = ".board-thumbnail img, img.board-thumbnail, .list-subject>div>a>img";
 
 function isSelectorPathExcluded(config, pathname) {
     if (!config || !Array.isArray(config.excludeSelectorPaths)) return false;
@@ -644,18 +559,22 @@ function isSelectorPathExcluded(config, pathname) {
 }
 
 function getGlobalTargetElements() {
-    const hostname = window.location.hostname;
-    const config = PRE_DEFINED_SITES.find(site => hostname.includes(site.url));
-    if (isSelectorPathExcluded(config, window.location.pathname)) return [];
-
+    if (!isTargetSite || isSelectorPathExcluded(activeConfig, window.location.pathname)) return [];
+    if (customRule) return SiteTargets.collect(customRule).titles;
     return document.querySelectorAll(globalTargetSelector);
+}
+
+function getDetailElements() {
+    if (!isTargetSite || !globalDetailSelector) return [];
+    if (customRule) return SiteTargets.query(globalDetailSelector, SiteTargets.validSelector(customRule.excludeSelector));
+    return document.querySelectorAll(globalDetailSelector);
 }
 
 function hasSiteTranslationEdition(link) {
     if (!link) return false;
 
     const hostname = window.location.hostname;
-    const config = PRE_DEFINED_SITES.find(site => hostname.includes(site.url));
+    const config = PRE_DEFINED_SITES.find(site => hostname === site.url || hostname.endsWith('.' + site.url));
     if (!config || typeof config.translationDetector !== 'function') return false;
 
     try {
@@ -820,7 +739,7 @@ function getResolvedQuickActionTitle(linkData, actionElement, categoryId = null)
 function invalidateTitleCorrectionRenderCache() {
     similarityCache = {};
     getGlobalTargetElements().forEach(el => {
-        if (el.tagName === 'A' && el._bmData) el._bmData.raw = null;
+        if (el._bmData) el._bmData.raw = null;
         else if (el.querySelectorAll) {
             el.querySelectorAll('a').forEach(a => {
                 if (a._bmData) a._bmData.raw = null;
@@ -828,25 +747,12 @@ function invalidateTitleCorrectionRenderCache() {
         }
     });
     if (globalDetailSelector) {
-        document.querySelectorAll(globalDetailSelector).forEach(el => {
+        getDetailElements().forEach(el => {
             if (el._bmDetailData) el._bmDetailData.raw = null;
         });
     }
     document.querySelectorAll('.bm-quick-actions').forEach(actions => actions.remove());
     debouncedApplyStyles();
-}
-
-function removeVQuery(query) {
-    if (!query) return '';
-    const filtered = query
-        .split('&')
-        .filter((param) => {
-            const eqIndex = param.indexOf('=');
-            const key = (eqIndex === -1 ? param : param.slice(0, eqIndex)).trim().toLowerCase();
-            return key !== 'v';
-        })
-        .join('&');
-    return filtered ? `?${filtered}` : '';
 }
 
 function sanitizeDownloadFolderSegment(name) {
@@ -881,153 +787,6 @@ function buildDownloadFolder(folderRule, fallbackTitle) {
     return `${safeSegments.join('/')}/${safeTitle}`;
 }
 
-function normalizeBoardImageUrl(source) {
-    const hashStart = source.indexOf('#');
-    const hashPart = hashStart === -1 ? '' : source.slice(hashStart);
-    const sourceWithoutHash = hashStart === -1 ? source : source.slice(0, hashStart);
-    const queryStart = sourceWithoutHash.indexOf('?');
-    const basePart = queryStart === -1 ? sourceWithoutHash : sourceWithoutHash.slice(0, queryStart);
-    const queryPart = queryStart === -1 ? '' : sourceWithoutHash.slice(queryStart + 1);
-
-    const sourceName = basePart.slice(basePart.lastIndexOf('/') + 1);
-    const lowerSourceName = sourceName.toLowerCase();
-    const isGifOrPng = lowerSourceName.endsWith('.gif') || lowerSourceName.endsWith('.png');
-    const cleanQuery = removeVQuery(queryPart);
-    const lastSlash = basePart.lastIndexOf('/');
-    const sourcePath = lastSlash === -1 ? '' : basePart.slice(0, lastSlash + 1);
-    let imageBase = sourceName;
-
-    if (isGifOrPng) {
-        imageBase = imageBase.replace(/^thumb2-/, '')
-            .replace(/_65x50(?=\.[^./?#]+$)/i, '')
-            .replace(/_480p(?=\.[^./?#]+$)/i, '');
-    } else {
-        imageBase = imageBase.replace(/_65x50(?=(?:\.[^./?#]+|$))/i, '_480p');
-    }
-
-    return `${sourcePath}${imageBase}` + cleanQuery + hashPart;
-}
-
-function resetBoardJS2State() {
-    boardJS2TargetsQueue = [];
-    isBoardJS2Scheduled = false;
-    if (boardJS2PendingProcessTimer) {
-        clearTimeout(boardJS2PendingProcessTimer);
-        boardJS2PendingProcessTimer = null;
-    }
-    boardJS2IsProcessing = false;
-    if (boardJS2Observer) {
-        boardJS2Observer.disconnect();
-        boardJS2Observer = null;
-    }
-    isBoardJS2Initialized = false;
-}
-
-function stopBoardJS2Observer() {
-    if (boardJS2Observer) {
-        boardJS2Observer.disconnect();
-        boardJS2Observer = null;
-    }
-}
-
-function scheduleBoardJS2Process() {
-    if (isBoardJS2Scheduled || boardJS2IsProcessing) return;
-    isBoardJS2Scheduled = true;
-    boardJS2PendingProcessTimer = setTimeout(() => {
-        isBoardJS2Scheduled = false;
-        processBoardJS2Targets();
-    }, boardJS2ProcessDelay);
-}
-
-function enqueueBoardJS2Image(img) {
-    if (!img || img.tagName !== 'IMG') return;
-    const source = img.getAttribute('data-original') || img.getAttribute('src');
-    if (!source) return;
-
-    const normalized = normalizeBoardImageUrl(source);
-    if (!normalized) return;
-
-    if (
-        img.dataset.bmBoardJS2Done === '1' &&
-        img.dataset.bmBoardJS2Source === source &&
-        img.dataset.bmBoardJS2Result === normalized
-    ) return;
-
-    if (img.dataset.bmBoardJS2Queued === '1') return;
-    img.dataset.bmBoardJS2Queued = '1';
-    img.dataset.bmBoardJS2NextSource = source;
-    img.dataset.bmBoardJS2NextResult = normalized;
-    boardJS2TargetsQueue.push(img);
-    scheduleBoardJS2Process();
-}
-
-function processBoardJS2Targets() {
-    if (boardJS2IsProcessing) {
-        scheduleBoardJS2Process();
-        return;
-    }
-    boardJS2IsProcessing = true;
-
-    let count = 0;
-    while (boardJS2TargetsQueue.length > 0 && count < boardJS2BatchSize) {
-        const img = boardJS2TargetsQueue.shift();
-        if (!img || img.tagName !== 'IMG') continue;
-        const queuedSource = img.dataset.bmBoardJS2NextSource;
-        const queuedResult = img.dataset.bmBoardJS2NextResult;
-        img.dataset.bmBoardJS2Queued = '0';
-
-        if (!queuedSource || !queuedResult) continue;
-
-        if (img.getAttribute('src') !== queuedResult) {
-            img.setAttribute('src', queuedResult);
-        }
-        img.dataset.bmBoardJS2Done = '1';
-        img.dataset.bmBoardJS2Source = queuedSource;
-        img.dataset.bmBoardJS2Result = queuedResult;
-        count++;
-    }
-
-    boardJS2IsProcessing = false;
-    if (boardJS2TargetsQueue.length > 0) {
-        boardJS2PendingProcessTimer = setTimeout(processBoardJS2Targets, boardJS2ProcessDelay);
-        return;
-    }
-    boardJS2PendingProcessTimer = null;
-}
-
-function handleBoardJS2Entries(entries) {
-    if (!globalBoardJS2) return;
-    for (let i = 0; i < entries.length; i++) {
-        const entry = entries[i];
-        if (!entry.isIntersecting) continue;
-        enqueueBoardJS2Image(entry.target);
-    }
-}
-
-function observeBoardJS2Targets() {
-    const targets = document.querySelectorAll(boardJS2TargetSelector);
-    if (!targets || targets.length === 0) return;
-
-    if (!boardJS2Observer) {
-        if (!window.IntersectionObserver) {
-            for (let i = 0; i < targets.length; i++) enqueueBoardJS2Image(targets[i]);
-            return;
-        }
-        boardJS2Observer = new IntersectionObserver(handleBoardJS2Entries, { rootMargin: '220px', threshold: 0.01 });
-        isBoardJS2Initialized = true;
-    }
-
-    const viewportTop = -220;
-    const viewportBottom = window.innerHeight + 220;
-    for (let i = 0; i < targets.length; i++) {
-        boardJS2Observer.observe(targets[i]);
-        const rect = targets[i].getBoundingClientRect();
-        if (rect.bottom >= viewportTop && rect.top <= viewportBottom) {
-            enqueueBoardJS2Image(targets[i]);
-        }
-    }
-}
-
 function isBoardFilterUrlMatched(filter, url) {
     if (!filter) return false;
 
@@ -1049,15 +808,6 @@ function isBoardFilterUrlMatched(filter, url) {
         return false;
     } catch (e) {
         return false;
-    }
-}
-
-function getBoardTableFromUrl(url) {
-    try {
-        const boardId = new URL(url).searchParams.get('bo_table');
-        return boardId ? boardId.toUpperCase() : '';
-    } catch (e) {
-        return '';
     }
 }
 
@@ -1148,10 +898,16 @@ function replaceBookCache(bookList) {
     isDataLoaded = true;
 }
 
+function updateBoardContext(config) {
+    currentBoardUrl = window.location.href;
+    const themeGallery = isBoardFilterUrlMatched(config.boardFilter2, currentBoardUrl);
+    isAllowedBoard = !config.boardFilter || themeGallery || isBoardFilterUrlMatched(config.boardFilter, currentBoardUrl);
+    useGalleryByDefault = isCustomThemeEnabled && themeGallery;
+}
+
 function applyDataSettings(data) {
     currentStorageData = { ...currentStorageData, ...(data || {}) };
     const settings = currentStorageData;
-    const previousBoardJS2 = globalBoardJS2;
 
     setEditionKeywords(settings.editionKeywords);
     titleCorrections = settings.titleCorrections && typeof settings.titleCorrections === 'object'
@@ -1177,60 +933,25 @@ function applyDataSettings(data) {
     isHideQuickMenu = !!settings.hideQuickMenu;
 
     const hostname = window.location.hostname;
-    let config = PRE_DEFINED_SITES.find(s => hostname.includes(s.url));
+    const config = PRE_DEFINED_SITES.find(site => SiteRules.matchesHost(hostname, site.url)
+        && (SiteRules.builtins.includes(site.url) || hostname === site.url));
     const userSites = Array.isArray(settings.allowedSites) ? settings.allowedSites : [];
-    const matchedUserSite = userSites.find(s => {
-        const sUrl = typeof s === 'string' ? s : s.url;
-        return hostname.includes(sUrl);
-    });
-
-    globalSiteCss = config?.siteCss || '';
-
-    if (config) {
-        isTargetSite = true;
-        globalAllowedDLs = config.allowedDLs || [];
-        globalTargetSelector = config.selector || 'a'; 
-        globalHideSelector = config.hideSelector || 'tr, li, .list-item';
-        globalCustomCss = config.customCss || '';
-        globalThemeCss = config.themeCss || '';
-        const currentUrl = window.location.href;
-        const currentBoardId = getBoardTableFromUrl(currentUrl);
-        const isBoardFilterMatched = isBoardFilterUrlMatched(config.boardFilter, currentUrl);
-        const isBoardFilter2Matched = isBoardFilterUrlMatched(config.boardFilter2, currentUrl)
-            || (hostname.includes('tcafe21.com') && ['D1007', 'D1104', 'D1103', 'D1201', 'D1102', 'D1101', 'D1011', 'D2001'].includes(currentBoardId));
-        isAllowedBoard = isBoardFilterMatched || isBoardFilter2Matched || !config.boardFilter;
-        globalBoardCss2 = isCustomThemeEnabled && isBoardFilter2Matched && config.boardCss2 ? config.boardCss2 : '';
-        globalBoardJS2 = isCustomThemeEnabled && isBoardFilter2Matched && typeof config.boardJS2 === 'function' ? config.boardJS2 : null;
-        isBoardJS2Executed = false;
-        if (!isBoardFilter2Matched) globalBoardJS2 = null;
-    } else if (matchedUserSite) {
-        isTargetSite = true;
-        globalAllowedDLs = ["giga", "gofile", "buzzheavier", "kio"];
-        globalTargetSelector = 'a'; 
-        globalHideSelector = matchedUserSite.hideSelector || 'tr, li, .list-item';
-        globalCustomCss = matchedUserSite.customCss || '';
-        globalThemeCss = matchedUserSite.themeCss || '';
-        globalBoardCss2 = '';
-        globalBoardJS2 = null;
-        isBoardJS2Executed = false;
-        isAllowedBoard = true;
-    } else {
-        isTargetSite = false;
-        globalAllowedDLs = [];
-        globalBoardCss2 = '';
-        globalBoardJS2 = null;
-        isBoardJS2Executed = false;
-        isAllowedBoard = true;
-    }
-
-    if (previousBoardJS2 !== globalBoardJS2) {
-        if (!globalBoardJS2) {
-            resetBoardJS2State();
-        }
-    }
-
-    globalDetailSelector = (matchedUserSite && typeof matchedUserSite === 'object' && matchedUserSite.detailSelector) 
-        ? matchedUserSite.detailSelector : (config && config.detailSelector ? config.detailSelector : '');
+    const rule = SiteRules.resolve(userSites, window.location.href);
+    // 전용 목록 처리와 매칭 필터는 유지하고, 요소 숨김은 사이트 종류와 무관하게 적용한다.
+    activeConfig = config && (!rule || SiteRules.builtins.includes(config.url)) ? config : null;
+    isTargetSite = !!(activeConfig || rule) && rule?.enabled !== false;
+    const { hiddenSelector, hiddenModes, ...matchingRule } = rule || {};
+    customRule = isTargetSite && !activeConfig ? { ...matchingRule, excludeSelector: SiteTargets.validSelector(rule.excludeSelector) } : null;
+    SiteTargets.setHidden(isTargetSite ? hiddenSelector : '', hiddenModes, isCustomThemeEnabled && activeConfig?.url === 'lamu.club');
+    globalSiteCss = activeConfig?.siteCss || '';
+    globalCustomCss = activeConfig?.customCss || customRule?.customCss || '';
+    globalThemeCss = activeConfig?.themeCss || customRule?.themeCss || '';
+    globalAllowedDLs = activeConfig?.allowedDLs || (customRule ? ["giga", "gofile", "buzzheavier", "kio"] : []);
+    globalTargetSelector = activeConfig?.selector || customRule?.selector || 'a';
+    globalHideSelector = SiteTargets.validSelector(activeConfig?.hideSelector || customRule?.hideSelector || SiteTargets.defaultRows);
+    globalDetailSelector = SiteTargets.validSelector(rule?.detailSelector) || activeConfig?.detailSelector || '';
+    updateBoardContext(activeConfig || {});
+    if (isDataLoaded) syncSiteRuntime();
 }
 
 function initDataCache(data) {
@@ -1741,7 +1462,7 @@ function processUselessComments() {
     if (!isTargetSite) return;
 
     const hostname = window.location.hostname;
-    const config = PRE_DEFINED_SITES.find(s => hostname.includes(s.url));
+    const config = PRE_DEFINED_SITES.find(s => hostname === s.url || hostname.endsWith('.' + s.url));
     if (!config || !config.commentSelector) return;
 
     // 옵션이 꺼졌을 때, 이미 숨겨진 댓글들을 다시 보여주고 카운트 초기화
@@ -1799,10 +1520,20 @@ function processUselessComments() {
     }
 }
 
-function getTitleTextContent(element, excludedSelector = '') {
-    const clone = element.cloneNode(true);
-    const ignoredSelector = 'style, script, noscript, template, img, .count, .book-badge, .bm-site-color-badge, .comment-badge, .bm-quick-actions';
+function getTitleTextContent(element, excludedSelector = '', siteExclude = '') {
+    const ignoredSelector = 'style, script, noscript, template, img, .count, .book-badge, .bm-site-color-badge, .comment-badge, .bm-quick-actions, .bm-gallery-frame';
     const selector = excludedSelector ? `${ignoredSelector}, ${excludedSelector}` : ignoredSelector;
+    if (siteExclude) {
+        // 게시판 전체 경로를 포함하는 선택자는 복제하기 전 원래 트리에서 검사한다.
+        const skip = selector + ', ' + siteExclude;
+        const text = node => {
+            if (node.nodeType === 3) return node.nodeValue;
+            if (node.nodeType !== 1 || node.matches(skip)) return '';
+            return Array.from(node.childNodes, text).join('');
+        };
+        return text(element).trim();
+    }
+    const clone = element.cloneNode(true);
     if (clone.matches(selector)) return '';
 
     // textContent는 스타일과 스크립트 본문도 포함하므로 복제본에서 먼저 제외한다.
@@ -1833,11 +1564,11 @@ function getChatingWikiListTitle(link) {
     return getTitleTextContent(titleContainer, '.cw-post-media, .cw-material-evaluation-badges, .cw-board-item__comments, .cw-board-item__tags') || null;
 }
 
-function getPureLinkText(link) {
+function getPureLinkText(link, siteExclude = typeof customRule !== 'undefined' && customRule?.excludeSelector) {
     const chatingWikiTitle = getChatingWikiListTitle(link);
     if (chatingWikiTitle !== null) return chatingWikiTitle;
 
-    return getTitleTextContent(link, '.cw-board-item__title > em, .cw-board-item__tags, .cw-board-item__meta');
+    return getTitleTextContent(link, '.cw-board-item__title > em, .cw-board-item__tags, .cw-board-item__meta', siteExclude);
 }
 
 function getCurrentRightClickedContext() {
@@ -1891,7 +1622,11 @@ function installRightClickedContextCapture() {
     isRightClickedContextCaptureInstalled = true;
 }
 
-if (window.location.hostname.includes('chating.wiki')) {
+// 미등록 사이트에서는 사용자가 직접 설정을 시작할 때까지 요소 참조만 보관한다.
+document.addEventListener('contextmenu', event => {
+    if (!isRightClickedContextCaptureInstalled) lastRightClickedElement = event.target;
+}, true);
+if (SiteRules.matchesHost(window.location.hostname, 'chating.wiki')) {
     installRightClickedContextCapture();
 }
 
@@ -2118,7 +1853,7 @@ function refreshRelatedBookElements(impact) {
     const relatedLinks = [];
     const seenLinks = new Set();
     getGlobalTargetElements().forEach((area) => {
-        const links = area.tagName === 'A' ? [area] : Array.from(area.querySelectorAll('a'));
+        const links = area.tagName === 'A' || customRule ? [area] : Array.from(area.querySelectorAll('a'));
         links.forEach((link) => {
             if (seenLinks.has(link) || !renderDataReferencesImpact(link._bmData, impact)) return;
             seenLinks.add(link);
@@ -2128,7 +1863,7 @@ function refreshRelatedBookElements(impact) {
 
     const relatedDetails = [];
     if (globalDetailSelector) {
-        document.querySelectorAll(globalDetailSelector).forEach((element) => {
+        getDetailElements().forEach((element) => {
             if (renderDataReferencesImpact(element._bmDetailData, impact)) relatedDetails.push(element);
         });
     }
@@ -3430,7 +3165,7 @@ function applyStyleToSingleLink(link) {
     // 게시물 숨김 처리 적용
     if (globalHideSelector) {
         const parentEl = link.closest(globalHideSelector);
-        if (parentEl) {
+        if (parentEl && parentEl !== document.body && parentEl !== document.documentElement) {
             if (shouldHide) {
                 rememberMatchingState(parentEl, ['display']);
                 link.dataset.bmShouldHide = "true";
@@ -3620,98 +3355,134 @@ function debouncedApplyStyles() {
     applyStylesTimer = setTimeout(() => { applyStyles(); }, 10); 
 }
 
+function updateSiteRuleNotice(targets) {
+    const dock = document.getElementById('bm-quick-dock');
+    if (!dock) return;
+    const button = dock.querySelector('.bm-check-site-rule');
+    const missingTitles = !targets.titles.length && !targets.details.length;
+    const missingRows = targets.titles.length && customRule.hideSelector && !targets.items.size;
+    if (!customRule.selector || (!missingTitles && !missingRows)) {
+        button?.remove();
+        return;
+    }
+    if (button) {
+        button.dataset.field = missingTitles ? 'selector' : 'hideSelector';
+        return;
+    }
+    const check = document.createElement('button');
+    check.type = 'button';
+    check.className = 'bm-check-site-rule';
+    check.dataset.field = missingTitles ? 'selector' : 'hideSelector';
+    check.textContent = '게시판 규칙 확인';
+    check.title = '이 페이지에서 등록한 제목이나 게시물 영역을 찾지 못했습니다. 클릭해서 다시 선택하세요.';
+    check.addEventListener('click', () => {
+        try {
+            openSitePicker({ action: 'BM_SITE_PICK', field: check.dataset.field });
+        } catch {
+            showInfoToast('사이트 및 설정에서 저장된 선택자를 확인해 주세요.', true);
+        }
+    });
+    dock.prepend(check);
+}
+
 function applyStyles() {
-  if (!isExtensionContextValid() || !isDataLoaded || !isTargetSite) return;
+    if (!isExtensionContextValid() || !isDataLoaded) return;
+    if (currentBoardUrl !== window.location.href) {
+        applyDataSettings({});
+        updateManagedStyleSheet();
+    }
+    if (!isTargetSite) return;
+    const currentConfig = activeConfig;
+    if (currentConfig && typeof currentConfig.customJS === 'function') {
+        try { currentConfig.customJS(); } catch (err) {}
+    }
 
-  const hostname = window.location.hostname;
-  
-  // ▼▼▼ 여기에 customJS 실행 코드 추가 (화면이 바뀔 때마다 감지하여 실행) ▼▼▼
-  const currentConfig = PRE_DEFINED_SITES.find(s => hostname.includes(s.url));
-  if (currentConfig && typeof currentConfig.customJS === 'function') {
-      try { currentConfig.customJS(); } catch (err) {}
-  }
-  // ▲▲▲ 추가 끝 ▲▲▲
+    if (globalAllowedDLs.length > 0) injectDirectDownloadButtons(globalAllowedDLs);
 
-  if (globalAllowedDLs.length > 0) injectDirectDownloadButtons(globalAllowedDLs);
+    if (currentConfig?.url === 'chating.wiki' && isAllowedBoard) {
+        const materials = document.querySelector('.cw-article-materials');
+        const articleBody = document.querySelector('.cw-article-body');
 
-  // tcafe21.com 보드 필터 적용 대상인 경우 4번째 td(작성자)를 5번째 td(날짜) 위로 이동
-  if (hostname.includes('chating.wiki') && isAllowedBoard) {
-      const materials = document.querySelector('.cw-article-materials');
-      const articleBody = document.querySelector('.cw-article-body');
-
-      if (materials && articleBody?.parentNode && articleBody.previousElementSibling !== materials) {
-          articleBody.parentNode.insertBefore(materials, articleBody);
-      }
-  }
-
-  if (hostname.includes('lamu.club') && isAllowedBoard) {
-      const materials = document.querySelector('.well');
-      const articleBody = document.querySelector('.panel.panel-default.view-head');
-
-      if (materials && articleBody?.parentNode && articleBody.previousElementSibling !== materials) {
-          articleBody.parentNode.insertBefore(materials, articleBody);
-      }
-  }
-
-  if ((hostname.includes("tcafe") || hostname.includes("tcafed")) && isAllowedBoard) {
-      document.querySelectorAll('#fboardlist table tbody tr').forEach(tr => {
-          const td4 = tr.querySelector('td:nth-child(4)');
-          const td5 = tr.querySelector('td:nth-child(5)');
-          const td6 = tr.querySelector('td:nth-child(6)');
-          const td7 = tr.querySelector('td:nth-child(7)');
-          
-          if (td4 && td5 && !tr.dataset.authorMoved) {
-              const authorDiv = document.createElement('div');
-              const authorText = td4.textContent.trim();
-              console.log('작성자명:', authorText); // 작성자명 로그 추가
-              if (authorText === '익명') {
-                  authorDiv.innerHTML = '';
-              } else if (authorText === '운영자') {
-                  authorDiv.innerHTML = '';
-              } else {
-                  const views = td6 ? td6.textContent.trim() : '0';
-                  const recs = td7 ? td7.textContent.trim() : '0';
-                  authorDiv.innerHTML = `${td4.innerHTML} / ${views} / ${recs}`;
-              }
-              
-              authorDiv.style.fontSize = "11px";
-              authorDiv.style.color = "#868e96";
-              authorDiv.style.marginBottom = "2px";
-              td5.insertBefore(authorDiv, td5.firstChild);
-              tr.dataset.authorMoved = "true"; // 중복 이동 방지
-          }
-      });
-  }
-
-  if (globalDetailSelector && isBookMatchingEnabled()) {
-      const detailEls = document.querySelectorAll(globalDetailSelector);
-      for(let i=0; i<detailEls.length; i++) applyStyleToDetailElement(detailEls[i]);
-  }
-
-  const targetAreas = isBookMatchingEnabled() ? getGlobalTargetElements() : [];
-  let allLinks = [];
-
-  targetAreas.forEach(area => {
-    if (area.tagName === 'A') allLinks.push(area);
-    else {
-        const links = area.querySelectorAll('a');
-        for (let i = 0; i < links.length; i++) {
-            const link = links[i];
-            if (globalTargetSelector === 'a' && link.closest('header, footer, nav, #navbar, #navFooter, .header, .footer, #nav-main')) continue;
-            allLinks.push(link);
+        if (materials && articleBody?.parentNode && articleBody.previousElementSibling !== materials) {
+            articleBody.parentNode.insertBefore(materials, articleBody);
         }
     }
-  });
 
-  allLinks = [...new Set(allLinks)];
-  if (applyStylesFrame) cancelAnimationFrame(applyStylesFrame);
+    if (currentConfig?.url === 'lamu.club' && isAllowedBoard) {
+        const materials = document.querySelector('.well');
+        const articleBody = document.querySelector('.panel.panel-default.view-head');
 
-  processUselessComments();
+        if (materials && articleBody?.parentNode && articleBody.previousElementSibling !== materials) {
+            articleBody.parentNode.insertBefore(materials, articleBody);
+        }
+    }
 
-  let index = 0;
-  const maxOpsPerFrame = 30000;
-  let currentBookCount = Math.max(1, cachedBookList.length);
-  const chunkSize = Math.max(10, Math.floor(maxOpsPerFrame / currentBookCount)); 
+    if (currentConfig?.url === 'tcafe21.com' && isAllowedBoard) {
+        document.querySelectorAll('#fboardlist table tbody tr').forEach(tr => {
+            const td4 = tr.querySelector('td:nth-child(4)');
+            const td5 = tr.querySelector('td:nth-child(5)');
+            const td6 = tr.querySelector('td:nth-child(6)');
+            const td7 = tr.querySelector('td:nth-child(7)');
+
+            if (td4 && td5 && !tr.dataset.authorMoved) {
+                const authorDiv = document.createElement('div');
+                const authorText = td4.textContent.trim();
+                authorDiv.className = 'bm-author-summary';
+                if (authorText === '익명') {
+                    authorDiv.innerHTML = '';
+                } else if (authorText === '운영자') {
+                    authorDiv.innerHTML = '';
+                } else {
+                    for (const [column, cell] of [[4, td4], [6, td6], [7, td7]]) {
+                        const value = document.createElement('span');
+                        value.dataset.bmSummaryColumn = column;
+                        if (column === 4) value.append(...Array.from(cell.childNodes, child => child.cloneNode(true)));
+                        else value.textContent = cell ? cell.textContent.trim() : '0';
+                        authorDiv.append(value);
+                    }
+                }
+
+                authorDiv.style.fontSize = "11px";
+                authorDiv.style.color = "#868e96";
+                authorDiv.style.marginBottom = "2px";
+                td5.insertBefore(authorDiv, td5.firstChild);
+                tr.dataset.authorMoved = "true"; // 중복 이동 방지
+            }
+        });
+    }
+
+    const targets = customRule && (isBookMatchingEnabled() || boardGallery)
+        ? SiteTargets.collect(customRule, { gallery: !!boardGallery }) : null;
+    if (targets) updateSiteRuleNotice(targets);
+    if (globalDetailSelector && isBookMatchingEnabled()) {
+        const detailEls = targets?.details || getDetailElements();
+        for(let i=0; i<detailEls.length; i++) applyStyleToDetailElement(detailEls[i]);
+    }
+
+    const targetAreas = isBookMatchingEnabled() ? targets?.titles || getGlobalTargetElements() : [];
+    let allLinks = [];
+
+    targetAreas.forEach(area => {
+        if (targets || area.tagName === 'A') allLinks.push(area);
+        else {
+            const links = area.querySelectorAll('a');
+            for (let i = 0; i < links.length; i++) {
+                const link = links[i];
+                if (globalTargetSelector === 'a' && link.closest('header, footer, nav, #navbar, #navFooter, .header, .footer, #nav-main')) continue;
+                allLinks.push(link);
+            }
+        }
+    });
+
+    allLinks = [...new Set(allLinks)];
+    if (applyStylesFrame) cancelAnimationFrame(applyStylesFrame);
+
+    processUselessComments();
+
+    let index = 0;
+    const maxOpsPerFrame = 30000;
+    let currentBookCount = Math.max(1, cachedBookList.length);
+    const chunkSize = Math.max(10, Math.floor(maxOpsPerFrame / currentBookCount));
 
     function processChunk() {
         if (!isBookMatchingEnabled()) return;
@@ -3721,20 +3492,58 @@ function applyStyles() {
     }
     applyStylesFrame = isBookMatchingEnabled() ? requestAnimationFrame(processChunk) : null;
 
-    if (document.readyState === 'complete' && globalBoardJS2) {
-        try {
-            globalBoardJS2();
-        } catch (err) {}
-    }
-
+    if (boardGallery) boardGallery.refresh(isAllowedBoard, useGalleryByDefault, currentStorageData, targets?.items);
+    SiteTargets.refreshHidden();
 }
 
-function generateOptimalSelector(el) {
-    if (!el) return '';
-    if (el.nodeType === 3) el = el.parentElement; 
-    const classes = Array.from(el.classList).filter(c => !['hover','active','focus'].includes(c));
-    if (classes.length > 0) return el.tagName.toLowerCase() + '.' + classes.join('.');
-    return el.tagName.toLowerCase();
+function syncSiteRuntime() {
+    const nextKey = isTargetSite ? JSON.stringify([activeConfig?.url, customRule, globalDetailSelector]) : '';
+    if (runtimeKey === nextKey) return;
+    if (runtimeKey) {
+        siteObserver?.disconnect();
+        boardGallery?.refresh(false, false, currentStorageData);
+        boardGallery = null;
+        clearBookMatching();
+        document.getElementById('bm-custom-style')?.remove();
+        document.getElementById('bm-quick-dock')?.remove();
+        document.removeEventListener('contextmenu', captureRightClickedContext, true);
+        isRightClickedContextCaptureInstalled = false;
+        lastRightClickedLink = lastRightClickedContext = null;
+    }
+    runtimeKey = nextKey;
+    if (!isTargetSite) return;
+
+    const gallerySite = activeConfig?.gallery ? activeConfig
+        : customRule?.selector ? { ...customRule, gallery: 'custom' } : null;
+    if (gallerySite) {
+        boardGallery = BoardGallery.create({
+            site: gallerySite,
+            onViewChange: SiteTargets.setView,
+            read: safeStorageGet,
+            write: safeStorageSet,
+            onSaveError: () => showInfoToast('게시판 보기 설정을 저장하지 못했습니다. 다시 선택해 주세요.', true)
+        });
+    }
+    updateQuickHidePanel();
+    const style = document.createElement('style');
+    style.id = 'bm-custom-style';
+    document.head.appendChild(style);
+    updateManagedStyleSheet();
+    installRightClickedContextCapture();
+    if (!siteObserver) {
+        siteObserver = new MutationObserver(() => {
+            if (!isExtensionContextValid() || suppressMutationStyleRefresh) return;
+            debouncedApplyStyles();
+        });
+    }
+    siteObserver.observe(document.body, {
+        childList: true,
+        subtree: true,
+        ...(customRule ? {
+            characterData: true,
+            attributeFilter: ['href', 'src', 'srcset', 'data-original', 'data-src']
+        } : {})
+    });
 }
 
 const bookStoreTokenBeforeInitialLoad = lastBookStoreToken;
@@ -3749,140 +3558,97 @@ loadInitialContentData((data, usedLegacyBookList, markerTokenBeforeBooks) => {
     if (markerChangedDuringLoad) reloadBookListFromSource();
     else if (usedLegacyBookList) scheduleBookListReloadRetry();
 
-    if (isTargetSite) {
-        const initPanel = () => {
-            injectQuickHidePanel();
-            updateQuickHidePanel();
-            if (document.readyState === 'complete' && globalBoardJS2) {
-                try {
-                    globalBoardJS2();
-                } catch (err) {}
+    syncSiteRuntime();
+    chrome.storage.onChanged.addListener((changes, area) => boardGallery?.onStorageChanged(changes, area));
+    const onNavigate = () => {
+        if (window.location.href !== currentBoardUrl) debouncedApplyStyles();
+    };
+    window.navigation?.addEventListener('navigatesuccess', onNavigate);
+    window.addEventListener('popstate', onNavigate);
+    window.addEventListener('hashchange', onNavigate);
+    applyStyles();
+    const config = activeConfig;
+    if (config && config.thumbSelector && (config.getHighResUrl || config.getHighResUrlAsync)) {
+        const hoverContainer = getOrCreateHoverContainer();
+        const previewImg = document.getElementById('book-manager-hover-img');
+        const hoverSpinner = document.getElementById('book-manager-hover-spinner');
+
+        let hoverTimer = null;
+        let currentThumb = null;
+
+        document.addEventListener('mouseover', async (e) => {
+            if (!isTargetSite || document.getElementById('bm-site-picker')) return;
+            const thumb = e.target.closest(config.thumbSelector);
+            if (!thumb || thumb.tagName !== 'IMG') return;
+            if (config.selector && !thumb.closest(config.selector)) return;
+            if (config.excludeThumbSelector && config.excludeThumbSelector && thumb.closest(config.excludeThumbSelector)) return;
+
+            currentThumb = thumb;
+            if (thumb.dataset.isHighResReplaced === "true") {
+                previewImg.src = thumb.src;
+                previewImg.style.filter = "none";
+                hoverContainer.style.display = 'block';
+                hoverSpinner.style.display = 'none';
                 return;
             }
 
-            window.addEventListener(
-                'load',
-                () => {
-                    if (!globalBoardJS2) return;
-                    try {
-                        globalBoardJS2();
-                    } catch (err) {}
-                },
-                { once: true }
-            );
-        };
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', initPanel);
-        } else {
-            initPanel();
-        }
+            previewImg.src = thumb.src;
+            previewImg.style.filter = "blur(8px)";
+            hoverContainer.style.display = 'block';
+            hoverSpinner.style.display = 'block';
 
-        let fixStyle = document.getElementById('bm-custom-style');
-        if (!fixStyle) {
-            fixStyle = document.createElement('style');
-            fixStyle.id = 'bm-custom-style';
-            document.head.appendChild(fixStyle);
-        }
-        let styleContent = ".list-subject > div[style*=\"float:left\"], .list-subject > div[style*=\"float: left\"] { position: relative !important; z-index: 10 !important; } .list-subject a.ellipsis { position: relative !important; z-index: 1 !important; }";
-        if (globalSiteCss) styleContent += "\n" + globalSiteCss;
-        if (globalCustomCss && isAllowedBoard) styleContent += "\n" + globalCustomCss;
-        if (globalBoardCss2) styleContent += "\n" + globalBoardCss2;
-        if (globalThemeCss && isAllowedBoard && isCustomThemeEnabled) styleContent += "\n" + globalThemeCss;
-        if (isShowListQuickBtnHover) styleContent += "\n.bm-quick-actions.list-actions { opacity: 0 !important; visibility: hidden !important; transition: opacity 0.2s, visibility 0.2s; }\na:hover .bm-quick-actions.list-actions, td:hover .bm-quick-actions.list-actions, li:hover .bm-quick-actions.list-actions, div.list-item:hover .bm-quick-actions.list-actions, .cw-board-item:hover .bm-quick-actions.list-actions { opacity: 1 !important; visibility: visible !important; }";
-        fixStyle.textContent = styleContent;
+            if (hoverTimer) clearTimeout(hoverTimer);
 
-        applyStyles();
-        
-        new MutationObserver(() => {
-            if (!isExtensionContextValid()) return;
-            if (suppressMutationStyleRefresh) return;
-            debouncedApplyStyles(); 
-        }).observe(document.body, { childList: true, subtree: true });
+            let highResSrc = "";
+            if (config.getHighResUrlAsync) highResSrc = await config.getHighResUrlAsync(thumb);
+            else if (config.getHighResUrl) highResSrc = config.getHighResUrl(thumb.src);
 
-        installRightClickedContextCapture();
+            if (!highResSrc || currentThumb !== thumb) {
+                if (currentThumb === thumb) hoverSpinner.style.display = 'none';
+                return;
+            }
 
-        const config = PRE_DEFINED_SITES.find(site => window.location.hostname.includes(site.url));
-        if (config && config.thumbSelector && (config.getHighResUrl || config.getHighResUrlAsync)) {
-            const hoverContainer = getOrCreateHoverContainer();
-            const previewImg = document.getElementById('book-manager-hover-img');
-            const hoverSpinner = document.getElementById('book-manager-hover-spinner'); 
-
-            let hoverTimer = null;
-            let currentThumb = null;
-
-            document.addEventListener('mouseover', async (e) => {
-                const thumb = e.target.closest(config.thumbSelector);
-                if (!thumb || thumb.tagName !== 'IMG') return;
-                if (config.selector && !thumb.closest(config.selector)) return;
-                if (config.excludeThumbSelector && config.excludeThumbSelector && thumb.closest(config.excludeThumbSelector)) return;
-                
-                currentThumb = thumb;
-                if (thumb.dataset.isHighResReplaced === "true") {
-                    previewImg.src = thumb.src;
-                    previewImg.style.filter = "none";
-                    hoverContainer.style.display = 'block';
-                    hoverSpinner.style.display = 'none';
-                    return;
-                }
-
-                previewImg.src = thumb.src;
-                previewImg.style.filter = "blur(8px)";
-                hoverContainer.style.display = 'block';
-                hoverSpinner.style.display = 'block'; 
-
-                if (hoverTimer) clearTimeout(hoverTimer);
-
-                let highResSrc = "";
-                if (config.getHighResUrlAsync) highResSrc = await config.getHighResUrlAsync(thumb);
-                else if (config.getHighResUrl) highResSrc = config.getHighResUrl(thumb.src);
-
-                if (!highResSrc || currentThumb !== thumb) {
+            hoverTimer = setTimeout(() => {
+                const tempImg = new Image();
+                tempImg.src = highResSrc;
+                tempImg.onload = () => {
+                    if (currentThumb === thumb) {
+                        previewImg.src = highResSrc;
+                        previewImg.style.filter = "none";
+                        hoverSpinner.style.display = 'none';
+                        thumb.src = highResSrc;
+                        thumb.dataset.isHighResReplaced = "true";
+                    }
+                };
+                tempImg.onerror = () => {
                     if (currentThumb === thumb) hoverSpinner.style.display = 'none';
-                    return;
-                }
+                };
+            }, 50);
+        });
 
-                hoverTimer = setTimeout(() => {
-                    const tempImg = new Image();
-                    tempImg.src = highResSrc;
-                    tempImg.onload = () => {
-                        if (currentThumb === thumb) {
-                            previewImg.src = highResSrc;
-                            previewImg.style.filter = "none"; 
-                            hoverSpinner.style.display = 'none'; 
-                            thumb.src = highResSrc;
-                            thumb.dataset.isHighResReplaced = "true"; 
-                        }
-                    };
-                    tempImg.onerror = () => {
-                        if (currentThumb === thumb) hoverSpinner.style.display = 'none';
-                    };
-                }, 50); 
-            });
+        document.addEventListener('mousemove', (e) => {
+            if (hoverContainer.style.display === 'block') {
+                let x = e.clientX + 15, y = e.clientY + 15;
+                const rect = hoverContainer.getBoundingClientRect();
+                const w = rect.width || 350, h = rect.height || 500;
+                if (x + w > window.innerWidth) x = e.clientX - w - 10;
+                if (y + h > window.innerHeight) y = window.innerHeight - h - 10;
+                hoverContainer.style.left = x + 'px';
+                hoverContainer.style.top = y + 'px';
+            }
+        });
 
-            document.addEventListener('mousemove', (e) => {
-                if (hoverContainer.style.display === 'block') {
-                    let x = e.clientX + 15, y = e.clientY + 15;
-                    const rect = hoverContainer.getBoundingClientRect();
-                    const w = rect.width || 350, h = rect.height || 500;
-                    if (x + w > window.innerWidth) x = e.clientX - w - 10;
-                    if (y + h > window.innerHeight) y = window.innerHeight - h - 10;
-                    hoverContainer.style.left = x + 'px';
-                    hoverContainer.style.top = y + 'px';
-                }
-            });
-
-            document.addEventListener('mouseout', (e) => {
-                const thumb = e.target.closest(config.thumbSelector);
-                if (thumb) { 
-                    if (hoverTimer) clearTimeout(hoverTimer);
-                    currentThumb = null;
-                    hoverContainer.style.display = 'none'; 
-                    previewImg.src = ''; 
-                    previewImg.style.filter = "none";
-                    hoverSpinner.style.display = 'none'; 
-                }
-            });
-        }
+        document.addEventListener('mouseout', (e) => {
+            const thumb = e.target.closest(config.thumbSelector);
+            if (thumb) {
+                if (hoverTimer) clearTimeout(hoverTimer);
+                currentThumb = null;
+                hoverContainer.style.display = 'none';
+                previewImg.src = '';
+                previewImg.style.filter = "none";
+                hoverSpinner.style.display = 'none';
+            }
+        });
     }
 });
 
@@ -3939,6 +3705,79 @@ function handleDownloadProgress(downloads) {
     updateDownloadUI(isDownloadUIEnabled ? downloads : []);
 }
 
+function previewSiteRule(rule) {
+    const builtin = PRE_DEFINED_SITES.find(site => SiteRules.builtins.includes(site.url)
+        && SiteRules.matchesHost(window.location.hostname, site.url));
+    const effective = builtin ? {
+        selector: builtin.selector, hideSelector: builtin.hideSelector, thumbSelector: builtin.thumbSelector,
+        detailSelector: rule.detailSelector || builtin.detailSelector
+    } : rule;
+    const { titles, details, items } = SiteTargets.collect(effective, { gallery: true });
+    const list = builtin ? [...new Set(titles.flatMap(node =>
+        node.matches('a') ? [node] : Array.from(node.querySelectorAll('a'))))] : titles;
+    const result = {
+        titles: list, details, rows: [...items.keys()],
+        thumbs: [...items.values()].map(item => item.thumb).filter(Boolean),
+        matched: 0, upgrades: 0, examples: []
+    };
+    for (const title of new Set([...list, ...details])) {
+        const text = getPureLinkText(title, effective.excludeSelector || '');
+        const resolved = getResolvedSiteTitle(text, hasSiteTranslationEdition(title));
+        if (!resolved.title) continue;
+        if (result.examples.length < 3) result.examples.push(resolved.title);
+        if (resolved.title.length === 1 && (!isSupportSingleCharEnabled || /^[a-zA-Z0-9]$/.test(resolved.title))) continue;
+        const { book } = findMatchingBook(getResolvedTitleMatchParts(resolved), resolved.bookId);
+        if (!book) continue;
+        result.matched++;
+        const upgrades = BookMatchUI.getUpgrades(book, BookMatchUI.getSiteResolution(text), getBookVolume(text));
+        if (upgrades.resolution || upgrades.volume || book.missingVols?.length) result.upgrades++;
+    }
+    return result;
+}
+
+function openSitePicker(request) {
+    if (!isDataLoaded) throw new Error('도서 목록을 불러오는 중입니다. 잠시 후 다시 시도하세요.');
+    const { href, hostname, protocol } = window.location;
+    if (!['https:', 'http:'].includes(protocol)) throw new Error('일반 웹페이지에서만 사이트를 등록할 수 있습니다.');
+    const builtin = SiteRules.builtins.find(url => SiteRules.matchesHost(hostname, url));
+    const existing = SiteRules.resolve(currentStorageData.allowedSites, href);
+    const rule = SiteRules.validate(request.rule || existing || { url: builtin || hostname });
+    if (!SiteRules.resolve([rule], href)) throw new Error('현재 주소가 선택한 사이트 규칙과 일치하지 않습니다.');
+    const previous = request.rule ? request.previousRule : existing;
+    const original = previous || rule;
+    const findOriginal = sites => (sites || []).map(SiteRules.normalize)
+        .find(value => value && value.url === original.url && value.pattern === original.pattern);
+    const baseline = JSON.stringify(findOriginal(currentStorageData.allowedSites));
+    const contextMenu = request.fromContextMenu || request.action === 'GET_AND_REGISTER_SELECTOR';
+    const field = request.action === 'GET_AND_REGISTER_SELECTOR' || (builtin && request.field !== 'hiddenSelector')
+        ? 'detailSelector' : request.field;
+    // 선택은 원본 목록에서 하고 미리보기는 저장한 보기 설정을 변경하지 않는다.
+    SitePicker.close();
+    const initialView = boardGallery?.currentView() || 'list';
+    SitePicker.open({
+        rule, field, builtin: !!builtin, testOnly: request.action === 'BM_SITE_TEST',
+        initialView,
+        previewView(view) {
+            boardGallery?.setEditing(true, view);
+            return boardGallery?.currentView() || 'list';
+        },
+        newSite: field === 'hiddenSelector' && contextMenu && !builtin && !existing,
+        element: contextMenu && field === (request.field || 'detailSelector') ? lastRightClickedElement : null,
+        preview: previewSiteRule,
+        onClose: () => boardGallery?.setEditing(false),
+        async save(draft) {
+            if (href !== window.location.href) throw new Error('페이지가 변경되었습니다. 새 페이지에서 다시 선택하세요.');
+            const { allowedSites } = await chrome.storage.local.get({ allowedSites: [] });
+            if (JSON.stringify(findOriginal(allowedSites)) !== baseline) {
+                throw new Error('다른 창에서 이 규칙을 변경했습니다. 닫고 다시 선택하세요.');
+            }
+            const next = SiteRules.upsert(allowedSites, draft, previous);
+            await chrome.storage.local.set({ allowedSites: next });
+            showInfoToast('사이트 규칙을 저장했습니다.');
+        }
+    });
+}
+
 try {
     chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       if (!isExtensionContextValid()) return;
@@ -3947,35 +3786,15 @@ try {
           sendResponse(context ? { ok: true, ...context } : { ok: false });
           return;
       }
-      if (request.action === "GET_AND_REGISTER_SELECTOR") {
-          const host = window.location.hostname.replace(/^www\./, '');
-          const selector = generateOptimalSelector(lastRightClickedElement);
-          
-          if(!selector) {
-              showInfoToast("❌ 요소 선택자를 추출할 수 없습니다.", true);
-              return;
+      if (request.action === 'BM_SITE_PICK' || request.action === 'BM_SITE_TEST' || request.action === 'GET_AND_REGISTER_SELECTOR') {
+          try {
+              openSitePicker(request);
+              sendResponse({ ok: true });
+          } catch (error) {
+              boardGallery?.setEditing(false);
+              if (request.fromContextMenu) showInfoToast('사이트 규칙을 열 수 없습니다. 페이지를 새로고침하고 다시 시도해 주세요.', true);
+              sendResponse({ ok: false, error: error.message });
           }
-          
-          safeStorageGet({ allowedSites: [] }, (data) => {
-              let sites = Array.isArray(data.allowedSites) ? data.allowedSites : [];
-              let existing = sites.find(s => (typeof s === 'string' ? s : s.url) === host);
-              
-              if (existing) {
-                  if (typeof existing === 'string') existing = { url: existing, detailSelector: selector };
-                  else {
-                      existing.detailSelector = selector;
-                      delete existing.selector; 
-                  }
-                  sites = sites.map(s => (typeof s === 'string' ? s : s.url) === host ? existing : s);
-              } else {
-                  sites.push({ url: host, detailSelector: selector });
-              }
-              
-              safeStorageSet({ allowedSites: sites }, () => {
-                  showInfoToast(`✅ [${host}] 상세페이지 제목이 등록되었습니다.<br><span style='font-size:12px; color:#ddd;'>추출: ${selector}</span>`);
-                  setTimeout(() => window.location.reload(), 1500); 
-              });
-          });
       } else if (request.action === "SHOW_TOAST" && request.book) {
           showToast(request.book, request.isDelete, request.undoToken);
       } else if (request.action === "SHOW_INFO_TOAST") {
@@ -4001,13 +3820,13 @@ try {
     });
 } catch(e) {}
 
-safeStorageGet({ autoConfirm: true }, (data) => {
-    if (data.autoConfirm) {
+safeStorageGet({ autoConfirm: true, allowedSites: [] }, (data) => {
+    if (data.autoConfirm && SiteRules.resolve(data.allowedSites, window.location.href)?.enabled !== false) {
         const currentHostname = window.location.hostname;
-        const activeConfig = PRE_DEFINED_SITES.find(site => currentHostname.includes(site.url));
-        if (activeConfig && activeConfig.autoConfirmKeywords && activeConfig.autoConfirmKeywords.length > 0) {
+        const config = PRE_DEFINED_SITES.find(site => SiteRules.matchesHost(currentHostname, site.url));
+        if (config?.autoConfirmKeywords?.length) {
             try {
-                sendRuntimeMessage({ action: "INJECT_BYPASS_SCRIPT", keywords: activeConfig.autoConfirmKeywords });
+                sendRuntimeMessage({ action: "INJECT_BYPASS_SCRIPT", keywords: config.autoConfirmKeywords });
             } catch (err) {}
         }
     }
@@ -4029,6 +3848,8 @@ const BM_CONTENT_SETTING_KEYS = [
     'quickButtonsCompact',
     'quickButtonsMini',
     'useCustomTheme',
+    'galleryColumns',
+    'tileColumns',
     'supportSingleChar',
     'hideExclude',
     'hideComplete',
@@ -4045,7 +3866,6 @@ function updateManagedStyleSheet() {
     let styleContent = ".list-subject > div[style*=\"float:left\"], .list-subject > div[style*=\"float: left\"] { position: relative !important; z-index: 10 !important; } .list-subject a.ellipsis { position: relative !important; z-index: 1 !important; }";
     if (globalSiteCss) styleContent += "\n" + globalSiteCss;
     if (globalCustomCss && isAllowedBoard) styleContent += "\n" + globalCustomCss;
-    if (globalBoardCss2) styleContent += "\n" + globalBoardCss2;
     if (globalThemeCss && isAllowedBoard && isCustomThemeEnabled) styleContent += "\n" + globalThemeCss;
     if (isShowListQuickBtnHover) styleContent += "\n.bm-quick-actions.list-actions { opacity: 0 !important; visibility: hidden !important; transition: opacity 0.2s, visibility 0.2s; }\na:hover .bm-quick-actions.list-actions, td:hover .bm-quick-actions.list-actions, li:hover .bm-quick-actions.list-actions, div.list-item:hover .bm-quick-actions.list-actions, .cw-board-item:hover .bm-quick-actions.list-actions { opacity: 1 !important; visibility: visible !important; }";
     fixStyle.textContent = styleContent;
@@ -4054,7 +3874,7 @@ function updateManagedStyleSheet() {
 function invalidateAllRenderedTitleData() {
     similarityCache = {};
     getGlobalTargetElements().forEach((element) => {
-        if (element.tagName === 'A' && element._bmData) {
+        if (element._bmData) {
             element._bmData.raw = null;
         } else if (element.querySelectorAll) {
             element.querySelectorAll('a').forEach((link) => {
@@ -4063,7 +3883,7 @@ function invalidateAllRenderedTitleData() {
         }
     });
     if (globalDetailSelector) {
-        document.querySelectorAll(globalDetailSelector).forEach((element) => {
+        getDetailElements().forEach((element) => {
             if (element._bmDetailData) element._bmDetailData.raw = null;
         });
     }

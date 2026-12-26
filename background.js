@@ -1,4 +1,4 @@
-importScripts('dexie.min.js', 'db.js', 'common.js', 'download-book-update.js', 'buzzheavier-download.js', 'kio-download.js', 'google-drive.js', 'google-sync.js', 'file-backup.js');
+importScripts('dexie.min.js', 'db.js', 'common.js', 'site-rules.js', 'download-book-update.js', 'buzzheavier-download.js', 'kio-download.js', 'google-drive.js', 'google-sync.js', 'file-backup.js');
 
 const rightClickedContexts = new Map();
 const RIGHT_CLICK_CONTEXT_MAX_AGE_MS = 30 * 1000;
@@ -1352,6 +1352,8 @@ function createIndependentMenus() {
     chrome.contextMenus.create({ id: "searchEverything", title: "7. 애브리띵검색", contexts: ["link", "selection"] });
     
     chrome.contextMenus.create({ id: "separator", type: "separator", contexts: ["all"] });
+    chrome.contextMenus.create({ id: "registerListSelector", title: "이 요소로 게시물 목록 설정", contexts: ["all"], documentUrlPatterns: ["http://*/*", "https://*/*"] });
+    chrome.contextMenus.create({ id: "registerHiddenSelector", title: "이 요소 숨기기", contexts: ["all"], documentUrlPatterns: ["http://*/*", "https://*/*"] });
     chrome.contextMenus.create({ id: "registerDetailSelector", title: "🎯 이 요소를 상세페이지 제목으로 등록 (버튼 표시)", contexts: ["all"] });
     updateContextMenuCategories().catch(console.error);
   });
@@ -1574,6 +1576,7 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
 });
 
 chrome.runtime.onInstalled.addListener(() => {
+    SiteRules.migrateStorage().catch(error => console.error('사이트 규칙 이전 실패', error));
     createIndependentMenus();
     initSidePanelBehavior();
     checkUpdateInBackground();
@@ -1582,6 +1585,7 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 chrome.runtime.onStartup.addListener(() => {
+    SiteRules.migrateStorage().catch(error => console.error('사이트 규칙 이전 실패', error));
     createIndependentMenus();
     initSidePanelBehavior();
     checkUpdateInBackground();
@@ -1798,9 +1802,18 @@ function stripEditionTagsForEverythingSearch(title) {
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   const menuId = info.menuItemId;
 
-  if (menuId === "registerDetailSelector") {
+  const selectorFields = {
+      registerDetailSelector: "detailSelector",
+      registerListSelector: "selector",
+      registerHiddenSelector: "hiddenSelector"
+  };
+  if (Object.hasOwn(selectorFields, menuId)) {
       if (tab && tab.id) {
-          sendTabMessage(tab.id, { action: "GET_AND_REGISTER_SELECTOR" });
+          sendTabMessage(tab.id, {
+              action: "BM_SITE_PICK",
+              field: selectorFields[menuId],
+              fromContextMenu: true
+          });
       }
       return;
   }

@@ -17,6 +17,11 @@ book-ui.js
 book-ui.css
 book-shortcuts.js
 site-rules.js
+site-targets.js
+site-picker.js
+site-manager.js
+board-gallery.js
+board-gallery.css
 icon.png
 manifest.json
 options.html

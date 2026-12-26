@@ -39,8 +39,7 @@ test('사이트 제목 색상: 실제 DOM에서 원본 색상 배지와 확장 �
     const commonSource = fs.readFileSync(path.join(root, 'common.js'), 'utf8');
     const uiSource = fs.readFileSync(path.join(root, 'book-ui.js'), 'utf8');
     const css = fs.readFileSync(path.join(root, 'book-ui.css'), 'utf8');
-    const galleryCss = source.match(/#fboardlist td:nth-child\(3\) span\s*\{[^}]+\}/);
-    assert.ok(galleryCss, '기존 갤러리 스타일을 찾을 수 없습니다.');
+    const galleryCss = fs.readFileSync(path.join(root, 'board-gallery.css'), 'utf8');
     const functions = [
         'isBookMatchingEnabled', 'rememberMatchingState', 'rememberMatchingTitleState',
         'syncSiteTitleColorBadges', 'getListRenderTargets', 'getDetailRenderTargets',
@@ -49,7 +48,7 @@ test('사이트 제목 색상: 실제 DOM에서 원본 색상 배지와 확장 �
     ].map(name => extractFunction(source, name)).join('\n');
     const html = `<!doctype html><html lang="ko"><meta charset="utf-8">
         <style>.test-title { color: rgb(48, 49, 50); font-weight: 400; font-size: 16px; } ${css}</style>
-        <style>${galleryCss[0]}</style><body><script>
+        <style>${galleryCss} #fboardlist td:nth-child(3) span { display: inline !important; width: auto !important; }</style><body><script>
         ${commonSource}
         ${uiSource}
         const testWindow = { location: { hostname: 'tcafe21.com' }, getComputedStyle: window.getComputedStyle.bind(window) };
@@ -341,7 +340,7 @@ async function runSiteTitleColorTests(api, testWindow) {
     await check('갤러리의 span 강제 스타일에서도 배지 너비와 표시 유지', () => {
         fixture.id = 'fboardlist';
         const table = document.createElement('table');
-        table.innerHTML = '<tbody><tr><td></td><td></td><td></td></tr></tbody>';
+        table.innerHTML = '<tbody data-bm-gallery="tcafe"><tr><td></td><td></td><td class="list-subject"></td></tr></tbody>';
         fixture.appendChild(table);
         const { element, marker } = createTitle();
         table.querySelector('td:last-child').appendChild(element);

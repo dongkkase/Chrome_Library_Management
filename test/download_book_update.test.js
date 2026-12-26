@@ -627,7 +627,7 @@ test('기존 다운로드 지원 사이트와 동적 링크·사용자 추가 �
     });
     sites.find(site => site.url === 'chating.wiki').customJS();
     assert.equal(calls.length, 1);
-    const defaults = source.match(/else if \(matchedUserSite\) \{[\s\S]*?globalAllowedDLs = (\[[^\]]+\]);/);
+    const defaults = source.match(/globalAllowedDLs = activeConfig\?\.allowedDLs \|\| \(customRule \? (\[[^\]]+\])/);
     assert.ok(defaults);
     const userSiteDefaults = vm.runInNewContext(defaults[1]);
     for (const key of ['buzzheavier', 'kio']) {

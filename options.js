@@ -42,6 +42,44 @@ function updateShortcutSettingsUI(settings = {}) {
     }
 }
 
+async function initializeBoardColumnSettings() {
+    const defaults = { galleryColumns: 0, tileColumns: 0 };
+    const saved = {};
+    const keys = Object.keys(defaults);
+    function display(key, value) {
+        saved[key] = BookMatchUI.boardColumnCounts.includes(value) ? value : 0;
+        document.getElementById(key).value = String(saved[key]);
+    }
+
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local') return;
+        for (const key of keys) {
+            if (changes[key]) display(key, changes[key].newValue);
+        }
+    });
+    const settings = await storageLocalGet(defaults);
+    for (const key of keys) {
+        const select = document.getElementById(key);
+        for (const count of BookMatchUI.boardColumnCounts) {
+            select.add(new Option(`${count}개`, String(count)));
+        }
+        display(key, saved[key] ?? settings[key]);
+        select.disabled = false;
+        select.addEventListener('change', async () => {
+            select.disabled = true;
+            try {
+                await storageLocalSet({ [key]: Number(select.value) });
+            } catch (error) {
+                select.value = String(saved[key]);
+                showInfoToast('한 줄에 표시할 게시물 수를 저장하지 못했습니다.', true);
+                console.error('게시물 수 설정 저장 실패:', error);
+            } finally {
+                select.disabled = false;
+            }
+        });
+    }
+}
+
 function initializeQuickButtonSettings() {
     const grid = document.getElementById('quickButtonVisibilityControls');
     if (!grid) return Promise.resolve();
@@ -247,22 +285,10 @@ function formatDisplayDate(str) {
     return str; 
 }
 
+let siteManager;
 function renderSites() {
-  chrome.storage.local.get({ allowedSites: [] }, (data) => {
-    const sites = Array.isArray(data.allowedSites) ? data.allowedSites : [];
-    document.getElementById('siteList').innerHTML = sites.map(s => {
-        if (typeof s === 'object') {
-            let detailTxt = s.detailSelector ? s.detailSelector : '<span style="color:#aaa;">미등록</span>';
-            return `<span class="site-tag">
-                      <b style="font-size:13px; color:#0d6efd;">${s.url}</b> 
-                      <span style="color:var(--text-muted);">상세: <code>${detailTxt}</code></span> 
-                      <button type="button" class="tag-delete" aria-label="사이트 삭제" data-site="${escapeOptionsHtml(s.url)}">×</button>
-                    </span>`;
-        } else {
-            return `<span class="site-tag"><b>${s}</b> <button type="button" class="tag-delete" aria-label="사이트 삭제" data-site="${escapeOptionsHtml(s)}">×</button></span>`;
-        }
-    }).join('');
-  });
+    siteManager ??= SiteManager.create();
+    return runOptionsAsyncTask(siteManager.refresh, '사이트 규칙 불러오기');
 }
 
 function renderFilters() {
@@ -1269,7 +1295,7 @@ document.getElementById('fileInput').onchange = async (e) => {
 
             // 사이트 설정이 존재하면 복구
             if (Array.isArray(importedData.allowedSites)) {
-                restoredSettings.allowedSites = importedData.allowedSites;
+                restoredSettings.allowedSites = SiteRules.migrate(importedData.allowedSites);
             }
 
             // 필터(금지어) 설정이 존재하면 복구
@@ -1358,7 +1384,7 @@ async function renderSnapshots() {
                     if (!snap || !snap.data) return;
 
                     const restoredSettings = {};
-                    if (Array.isArray(snap.data.allowedSites)) restoredSettings.allowedSites = snap.data.allowedSites;
+                    if (Array.isArray(snap.data.allowedSites)) restoredSettings.allowedSites = SiteRules.migrate(snap.data.allowedSites);
                     if (Array.isArray(snap.data.filterWords)) restoredSettings.filterWords = snap.data.filterWords;
                     if (Array.isArray(snap.data.editionKeywords)) restoredSettings.editionKeywords = snap.data.editionKeywords;
                     if (snap.data.missingVolsMap && typeof snap.data.missingVolsMap === 'object' && !Array.isArray(snap.data.missingVolsMap)) {
@@ -1540,7 +1566,6 @@ document.body.onclick = async (e) => {
     const finishBusy = ButtonUI.start(button);
     if (!finishBusy) return;
     const id = parseFloat(button.dataset.id);
-    const site = button.dataset.site;
     const filterWord = button.dataset.filter;
     const editionKeyword = button.dataset.editionKeyword;
 
@@ -1670,12 +1695,6 @@ document.body.onclick = async (e) => {
                 list,
                 bookSnapshot.revision
             );
-        } else if (site) {
-            const data = await storageLocalGet({ allowedSites: [] });
-            const sites = Array.isArray(data.allowedSites) ? data.allowedSites : [];
-            const newSites = sites.filter(item => (typeof item === 'string' ? item : item.url) !== site);
-            await storageLocalSet({ allowedSites: newSites });
-            renderSites();
         } else if (filterWord) {
             const data = await storageLocalGet({ filterWords: [] });
             const filters = Array.isArray(data.filterWords) ? data.filterWords : [];
@@ -1856,6 +1875,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (event.target.matches('input[role="switch"]')) void LibraryMotion.animateSwitch(event.target);
     }, true);
     initializeOptionDisclosures();
+    void runOptionsAsyncTask(initializeBoardColumnSettings, '게시물 수 설정 불러오기');
     void initializeQuickButtonSettings();
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -1960,24 +1980,6 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!activeFolderRuleInput) return;
             updateFolderRulePreviewPosition(activeFolderRuleInput);
         });
-    }
-
-    const addSiteBtn = document.getElementById('addSiteBtn');
-    if (addSiteBtn) {
-        addSiteBtn.onclick = () => runOptionsAsyncTask(async () => {
-            const siteInput = document.getElementById('siteInput');
-            const value = siteInput?.value.trim().replace(/^https?:\/\//, '').split('/')[0];
-            if (!value) return;
-            const data = await storageLocalGet({ allowedSites: [] });
-            const sites = Array.isArray(data.allowedSites) ? data.allowedSites : [];
-            if (sites.some(site => (typeof site === 'string' ? site : site.url) === value)) {
-                showInfoToast('❌ 이미 등록된 사이트입니다.', true);
-                return;
-            }
-            await storageLocalSet({ allowedSites: [...sites, { url: value, detailSelector: '' }] });
-            siteInput.value = '';
-            renderSites();
-        }, '사이트 추가', addSiteBtn);
     }
 
     const addFilterBtn = document.getElementById('addFilterBtn');

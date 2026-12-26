@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "1.도서 목록 매칭 매니저",
-    "version": "1.40.0",
+    "version": "1.41.0",
     "icons": {
         "16": "icon.png",
         "32": "icon.png",
@@ -80,10 +80,15 @@
                 "category-ui.js",
                 "book-ui.js",
                 "book-shortcuts.js",
+                "site-rules.js",
+                "site-targets.js",
+                "site-picker.js",
+                "board-gallery.js",
                 "content.js"
             ],
             "css": [
                 "book-ui.css",
+                "board-gallery.css",
                 "category-ui.css"
             ],
             "run_at": "document_end"

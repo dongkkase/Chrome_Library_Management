@@ -180,7 +180,7 @@
                 </div>
                 <details id="allowedSitesPanel" class="panel-box settings-panel" open>
                     <summary class="settings-panel-summary options-disclosure-trigger">
-                        <h4 style="font-size: 14px;">🌐 작동 허용 사이트 및 상세페이지 돔(DOM) 관리</h4>
+                        <h4>사이트 및 게시판 규칙</h4>
                         <span class="options-disclosure-toggle" aria-hidden="true">
                             <span class="options-disclosure-expand">펼치기</span>
                             <span class="options-disclosure-collapse">접기</span>
@@ -189,12 +189,53 @@
                             </svg>
                         </span>
                     </summary>
-                    <p style="font-size: 12px; color: var(--text-muted); margin-top: -10px; margin-bottom: 12px;">확장프로그램이 작동할 사이트를 관리합니다. 낯선 사이트는 상세페이지에서 <b>[우클릭 ➡️ 요소를 상세페이지 제목으로 등록]</b> 기능을 사용하면 훨씬 정확하게 등록됩니다.</p>
-                    <div class="flex-row">
-                        <input type="text" aria-label="작동 허용 사이트 도메인" id="siteInput" placeholder="직접 추가 (예: domain.com)">
-                        <button id="addSiteBtn">수동 추가</button>
+                    <div id="siteBrowse">
+                        <p class="site-hint">열린 게시판에서 제목을 선택하거나 도메인과 CSS 선택자를 직접 입력하세요. <a href="help.html#site-rules" target="_blank" rel="noopener">등록 예시 보기</a></p>
+                        <div class="site-tools">
+                            <button type="button" id="pickSiteBtn"><span id="pickSiteLabel">현재 사이트 등록</span></button>
+                            <button type="button" id="addSiteBtn" class="site-secondary">수동 추가</button>
+                            <input type="text" id="siteSearch" aria-label="사이트 및 게시판 검색" placeholder="도메인·게시판 검색" autocomplete="off">
+                        </div>
+                        <div id="siteList"></div>
+                        <template id="siteToggle">
+                            <label class="quick-setting-control">
+                                <input type="checkbox" role="switch">
+                                <span class="quick-setting-track" aria-hidden="true"><span class="quick-setting-thumb"></span></span>
+                            </label>
+                        </template>
+                        <details class="site-share">
+                            <summary>사이트 규칙 공유</summary>
+                            <p class="site-hint">사용자 사이트와 직접 변경한 기본 사이트 규칙만 JSON으로 공유합니다. 공유 전에 주소 규칙이나 CSS 선택자에 개인 식별자가 포함되어 있는지 확인하세요.</p>
+                            <div class="site-tools">
+                                <button type="button" id="copySiteRulesBtn" class="site-secondary">JSON 복사</button>
+                                <button type="button" id="exportSiteRulesBtn" class="site-secondary">파일 내보내기</button>
+                                <button type="button" id="importSiteRulesBtn" class="site-secondary">파일 가져오기</button>
+                                <input type="file" id="siteRulesFile" accept=".json,application/json" hidden>
+                            </div>
+                            <textarea id="siteRulesJson" rows="3" spellcheck="false" aria-label="가져올 사이트 규칙 JSON" placeholder="공유받은 JSON을 붙여넣으세요."></textarea>
+                            <button type="button" id="applySiteRulesBtn">붙여넣은 규칙 가져오기</button>
+                        </details>
                     </div>
-                    <div id="siteList" style="margin-top: 10px; display: flex; flex-wrap: wrap;"></div>
+                    <form id="siteEditor" hidden autocomplete="off">
+                        <div class="site-tools">
+                            <strong id="siteEditorTitle">사이트 추가</strong>
+                            <button type="button" id="cancelSiteBtn" class="site-secondary">취소</button>
+                            <button type="submit" id="saveSiteBtn">저장</button>
+                        </div>
+                        <div class="site-address">
+                            <label>도메인<input type="text" id="siteInput" placeholder="domain.com" required spellcheck="false"></label>
+                            <label>게시판 주소 규칙<input type="text" id="sitePattern" placeholder="/board/*" spellcheck="false"></label>
+                        </div>
+                        <p id="sitePatternHint" class="site-hint">주소 규칙을 비우면 전체에 적용합니다. 같은 도메인에 <code>/books/*</code>, <code>*bo_table=comic*</code>처럼 여러 규칙을 추가할 수 있습니다.</p>
+                        <p id="siteBuiltinNote" class="site-hint" hidden>기본 사이트는 전용 기능을 유지하며 상세 제목과 요소 숨기기를 설정할 수 있습니다.</p>
+                        <p id="siteSelectorHint" class="site-hint">목록 제목, 제외 영역, 요소 숨기기는 ‘추가’를 눌러 여러 개 선택하거나 CSS 선택자를 쉼표로 구분해 입력하세요.</p>
+                        <div id="siteSelectorFields"></div>
+                        <p class="site-hint">공유 전에 주소 규칙과 CSS 선택자에 개인 식별자가 없는지 확인하세요.</p>
+                        <div class="site-tools">
+                            <button type="button" id="testSiteBtn" class="site-secondary">현재 페이지에서 테스트</button>
+                            <button type="button" id="copySiteBtn" class="site-secondary">이 규칙 복사</button>
+                        </div>
+                    </form>
                 </details>
 
                 <details id="filterWordsPanel" class="panel-box settings-panel" open>
@@ -443,7 +484,22 @@
                             <b>게시판 전용 테마 적용</b>
                             <span>지원하는 게시판 리스트의 디자인 일부를 변경합니다</span>
                         </label>
-
+                        <div class="board-column-settings" role="group" aria-labelledby="boardColumnsTitle" aria-describedby="boardColumnsHint">
+                            <b id="boardColumnsTitle">한 줄에 표시할 게시물 수</b>
+                            <p id="boardColumnsHint">모든 지원 게시판에 적용됩니다. 게시판이 좁으면 선택한 수보다 적게 표시합니다.</p>
+                            <div class="board-column-controls">
+                                <label>갤러리
+                                    <select id="galleryColumns" disabled>
+                                        <option value="0">자동</option>
+                                    </select>
+                                </label>
+                                <label>타일
+                                    <select id="tileColumns" disabled>
+                                        <option value="0">자동</option>
+                                    </select>
+                                </label>
+                            </div>
+                        </div>
                     </fieldset>
                     <div class="hide-settings">
                         <label style="margin-bottom: 5px;">
@@ -496,7 +552,7 @@
                                 <span class="quick-setting-track" aria-hidden="true"><span class="quick-setting-thumb"></span></span>
                             </span>
                             <b>게시물 숨김 처리 퀵 메뉴 가리기</b>
-                            <span>게시판 목록 우측 하단에 나타나는 '게시물 숨김 퀵 메뉴' 패널을 화면에서 완전히 가립니다</span>
+                            <span>게시판 우측 하단의 보기 방식, 등록 분류, 게시물 숨김 메뉴를 가립니다. 선택한 설정은 유지됩니다.</span>
                         </label>
                     </div>
                 </div>
@@ -685,6 +741,8 @@
         <script src="button-ui.js"></script>
         <script src="category-ui.js"></script>
         <script src="book-ui.js"></script>
+        <script src="site-rules.js"></script>
+        <script src="site-manager.js"></script>
         <script src="options.js"></script>
         <script src="google-sync-ui.js"></script>
         <script src="file-backup-ui.js"></script>
