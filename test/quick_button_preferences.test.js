@@ -48,6 +48,8 @@ test('퀵 버튼 표시 설정과 아이콘 모드는 실제 DOM에서도 동작
         ${uiSource}
         const api = (() => {
             let currentStorageData = {};
+            let currentBoardMatching = null;
+            const isTargetSite = true, isDataLoaded = true;
             let applyStylesFrame = null, siteTitleColorObserver = null, contentVolPopover = null;
             let matchingCalls = 0, scheduledRenders = 0;
             const debouncedApplyStyles = () => { scheduledRenders++; };

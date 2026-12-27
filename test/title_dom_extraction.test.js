@@ -60,6 +60,7 @@ test('제목 DOM: 사이트 스타일이 추출, 매칭, 등록 및 다운로드
         };
         const api = (function(window) {
             const currentStorageData = {};
+            const currentBoardMatching = null;
             let siteTitleColorObserver = null;
             let globalDetailSelector = null;
             let lastRightClickedLink = null, lastRightClickedElement = null, lastRightClickedContext = null;

@@ -8,6 +8,7 @@ const source = fs.readFileSync(path.join(__dirname, '..', 'site-rules.js'), 'utf
 const createRules = globals => vm.runInNewContext(source + '\nSiteRules;', { URL, ...globals });
 const rules = createRules();
 const plain = value => JSON.parse(JSON.stringify(value));
+const boards = rules.boardMatching;
 
 test('도메인은 정규화하고 하위 도메인은 점 경계로만 비교한다', () => {
     assert.equal(rules.host('  HTTPS://WWW.Books.Example.ORG:8443/news?q=a#b  '), 'www.books.example.org');
@@ -44,6 +45,117 @@ test('도메인과 경로별 우선순위에 따라 비활성 규칙도 반환�
     assert.equal(rules.resolve(sites, 'https://notexample.org/'), null);
     assert.equal(rules.resolve(sites, 'ftp://example.org/'), null);
     assert.equal(rules.resolve(sites, '잘못된 주소'), null);
+});
+
+test('기본 사이트는 도메인과 게시판 번호를 구분하고 목록과 글, 페이지에서 동일한 키를 사용한다', () => {
+    const board = boards.detect('https://www.lamu.club/bbs/board.php?page=2&bo_table=D2002&token=test#top');
+    assert.deepEqual(plain(board), { domain: 'lamu.club', type: 'query', key: 'bo_table', value: 'd2002' });
+    assert.equal(boards.label(board), '?bo_table=d2002');
+    assert.ok(boards.same(board, boards.parse('lamu.club', '?bo_table=D2002')));
+    assert.ok(boards.matches(board, 'https://lamu.club/bbs/board.php?BO_TABLE=D2002&wr_id=19'));
+    assert.ok(boards.matches(board, 'https://m.lamu.club/bbs/board.php?wr_id=32&bo_table=d2002'));
+    for (const href of ['https://tcafe21.com/?bo_table=D2002', 'https://badlamu.club/?bo_table=D2002',
+        'https://lamu.club/?bo_table=D20020', 'https://lamu.club/?bo_table=D2003',
+        'https://lamu.club/?other_bo_table=D2002', 'https://lamu.club/?bo_table=D2002&bo_table=D2003',
+        'https://lamu.club/#bo_table=D2002', 'ftp://lamu.club/?bo_table=D2002', 'invalid']) {
+        assert.equal(boards.matches(board, href), false, href);
+    }
+});
+
+test('채팅위키의 글과 페이지 경로에서 게시판을 찾고 이름이 같은 다른 분류에 적용하지 않는다', () => {
+    const path = '/게시판/남성향/만화-웹툰';
+    const board = boards.parse('chating.wiki', encodeURI(path));
+    assert.equal(boards.label(board), path);
+    for (const suffix of ['', '/', '/글/180165', '/page/2/', '/2', '?page=2&sort=recent']) {
+        const url = new URL('https://chating.wiki' + path + suffix);
+        assert.equal(boards.wikiPath(url.pathname), path);
+        assert.ok(boards.same(board, boards.detect(url.href)));
+        assert.ok(boards.matches(board, url.href));
+    }
+    assert.equal(boards.matches(board, 'https://chating.wiki/게시판/여성향/만화-웹툰'), false);
+    assert.equal(boards.detect('https://chating.wiki/게시판/남성향'), null);
+    assert.equal(boards.detect('https://chating.wiki/게시판/남성향/무협/선협/글/1').value, '/게시판/남성향/무협/선협');
+});
+
+test('사용자 사이트는 실제 호스트와 대소문자를 보존하며 게시판 키 하나만 저장한다', () => {
+    const board = boards.detect('https://m.library.test/list?board=Books&page=2&search=private&token=secret');
+    assert.deepEqual(plain(board), { domain: 'm.library.test', type: 'query', key: 'board', value: 'Books' });
+    assert.ok(boards.matches(board, 'https://m.library.test/view?no=19&board=Books'));
+    assert.equal(boards.matches(board, 'https://library.test/list?board=Books'), false);
+    assert.equal(boards.matches(board, 'https://m.library.test/list?board=books'), false);
+    assert.equal(boards.matches(board, 'https://m.library.test/list?board=Bookshelf'), false);
+    assert.equal(boards.matches(board, 'https://m.library.test/post/19'), false);
+    assert.equal(boards.detect('https://library.test/list?bo_table=Comics').value, 'Comics');
+    const dc = boards.detect('https://gall.dcinside.com/board/lists/?id=books&page=1');
+    assert.equal(boards.label(dc), '?id=books');
+    assert.ok(boards.matches(dc, 'https://gall.dcinside.com/board/view/?id=books&no=31'));
+    const manual = boards.parse('library.test', '?room=도서');
+    assert.ok(boards.matches(manual, 'https://library.test/post?room=%EB%8F%84%EC%84%9C&no=31'));
+});
+
+test('경로형 게시판은 하위 경로까지 적용하고 비슷한 이름의 다른 게시판과 분리한다', () => {
+    for (const path of ['/board/free', '/forum/잡담', '/books']) {
+        const board = boards.parse('library.test', path + '/');
+        assert.equal(boards.label(board), path);
+        for (const suffix of ['', '/', '/list', '?page=1', '/page/2/', '/123', '/post/123?sort=desc']) {
+            const href = 'https://library.test' + path + suffix;
+            assert.ok(boards.same(boards.detect(href), board), href);
+            assert.ok(boards.matches(board, href), href);
+        }
+        assert.equal(boards.matches(board, 'https://library.test' + path + '2/123'), false);
+    }
+    const manual = boards.parse('library.test', '/custom/소식');
+    assert.ok(boards.same(boards.detect('https://library.test/custom/소식/list', '/custom/소식/*'), manual));
+    assert.equal(boards.detect('https://library.test/custom/소식/list', '/custom/*'), null);
+    assert.equal(boards.detect('https://library.test/board/list?id=books', '/board/*'), null);
+    assert.ok(boards.matches(manual, 'https://library.test/custom/소식/글/16'));
+    assert.equal(boards.matches(manual, 'https://library.test/custom%2F소식/글/16'), false);
+});
+
+test('모호한 주소는 추정하지 않고 수동 등록에서 전체 사이트와 민감한 쿼리를 거부한다', () => {
+    for (const path of ['/', '/board', '/board/list', '/board/view/123', '/board/123', '/board/list.php?id=2',
+        '/list?id=books', '/post/123', '/?board=', '/?board=a&board=b', '/?board=a&forum=b', '/?token=x']) {
+        assert.equal(boards.detect('https://library.test' + path), null, path);
+    }
+    assert.equal(boards.detect('chrome://extensions/?board=books'), null);
+    assert.throws(() => boards.parse('wrong domain', '/books'), /도메인/);
+    for (const text of ['', '/', '///', '//other.test/books', '/board/*', '/board/..', '/board/%2e',
+        '/board%2Ffree', '/board/%', '/board/free?token=secret', '?board=x&token=secret', '?token=secret',
+        '?api-key=secret', '?password=secret', '?session_id=secret', '?page=3', '?q=books', '?board=']) {
+        assert.throws(() => boards.parse('library.test', text), /게시판/, text);
+    }
+});
+
+test('매칭 제외 목록에서 잘못된 항목과 중복을 제거하고 저장할 필드만 복사한다', () => {
+    const query = boards.parse('lamu.club', '?bo_table=D2002');
+    const path = boards.parse('library.test', '/board/free');
+    const items = [null, {}, { ...query, domain: 'www.lamu.club', value: 'D2002', token: 'secret' }, query,
+        { ...query, value: 1 }, { ...query, key: 'token' }, { ...path, type: 'unknown' },
+        { ...path, value: '/' }, { ...path, value: '/board/free/', key: 'extra' }, path];
+    assert.deepEqual(plain(boards.list(items)), plain([query, path]));
+    assert.deepEqual(plain(boards.list({})), []);
+    assert.equal(items[2].value, 'D2002');
+    assert.equal(boards.same(null, path), false);
+});
+
+test('매칭 제외와 해제는 정규화된 게시판만 전송하며 백그라운드 저장 실패를 알린다', async () => {
+    const sent = [];
+    const runtime = { sendMessage: async message => { sent.push(plain(message)); return { ok: true }; } };
+    const client = createRules({ chrome: { runtime } }).boardMatching;
+    const board = plain(boards.parse('library.test', '/books'));
+    for (const disabled of [true, false]) {
+        await client.save({ ...board, token: 'secret' }, disabled);
+        assert.deepEqual(sent.pop(), { action: 'SET_BOARD_MATCHING_DISABLED', board, disabled });
+    }
+    await assert.rejects(client.save(null, true), /게시판/);
+    await assert.rejects(client.save(board, 'true'), /게시판/);
+    assert.equal(sent.length, 0);
+    for (const response of [undefined, { ok: false }]) {
+        runtime.sendMessage = async () => response;
+        await assert.rejects(client.save(board, false), /저장하지 못했습니다/);
+    }
+    runtime.sendMessage = async () => { throw new Error('disconnected'); };
+    await assert.rejects(client.save(board, true), /저장하지 못했습니다/);
 });
 
 test('글롭은 한글 경로와 쿼리를 처리하고 별표 외에는 정규식으로 해석하지 않는다', () => {

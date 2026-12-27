@@ -54,6 +54,7 @@ test('사이트 제목 색상: 실제 DOM에서 원본 색상 배지와 확장 �
         const testWindow = { location: { hostname: 'tcafe21.com' }, getComputedStyle: window.getComputedStyle.bind(window) };
         const api = (function(window) {
             const currentStorageData = {};
+            const currentBoardMatching = null;
             let siteTitleColorObserver = null;
             let matchedBook = null;
             let matchedCandidates = [];

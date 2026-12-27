@@ -37,6 +37,144 @@ const SiteRules = (() => {
         return !!suffix && (name === suffix || name.endsWith('.' + suffix));
     }
 
+    const boardMatching = (() => {
+        const boardKeys = new Set(['bo_table', 'board', 'boardId', 'board_id', 'boardNo', 'board_no', 'forum', 'forumId', 'forum_id', 'mid']);
+        const privateKey = /auth|secret|token|pass|session|cookie|credential|signature|apikey|accesskey|privatekey|email|^(?:key|code|pwd|sig|sid|jwt|user|userid)$/i;
+        const pageKey = /^(?:page|pageNo|pageIndex|pg|no|wrid|postid|q|query|search|keyword)$/i;
+
+        function domainOf(value) {
+            const name = host(value);
+            return builtins.find(domain => name === domain || name.endsWith('.' + domain)) || name;
+        }
+
+        function pageUrl(href) {
+            if (!URL.canParse(href)) return null;
+            const url = new URL(href);
+            return ['http:', 'https:'].includes(url.protocol) ? url : null;
+        }
+
+        function decode(value) {
+            try { return decodeURIComponent(value); } catch { return ''; }
+        }
+
+        function decodePath(path) {
+            // 인코딩된 슬래시를 경로 경계로 오인하지 않는다.
+            return /%2f/i.test(path) ? '' : decode(path);
+        }
+
+        function wikiPath(pathname) {
+            const path = pathname.replace(/\/+$/, '');
+            try {
+                return decodeURI(path).split('/글/')[0].replace(/\/(?:page\/)?\d+$/i, '');
+            } catch {
+                return path;
+            }
+        }
+
+        function normalizeBoard(raw) {
+            if (!raw || typeof raw.value !== 'string') return null;
+            const domain = domainOf(raw.domain);
+            if (!domain) return null;
+            if (raw.type === 'query') {
+                if (typeof raw.key !== 'string' || !/^[a-zA-Z][\w.-]*$/.test(raw.key)) return null;
+                const name = raw.key.replace(/[._-]/g, '');
+                if (privateKey.test(name) || pageKey.test(name) || !/^[\p{L}\p{M}\p{N}_.~-]+$/u.test(raw.value)) return null;
+                const key = queryKey(domain, raw.key);
+                const value = builtins.includes(domain) && key === 'bo_table' ? raw.value.toLowerCase() : raw.value;
+                return { domain, type: 'query', key, value };
+            }
+            if (raw.type !== 'path') return null;
+            const value = raw.value.replace(/\/+$/, '');
+            if (!value.startsWith('/') || value.slice(1).split('/').some(part =>
+                !/^[\p{L}\p{M}\p{N}_.~ -]+$/u.test(part) || !part.trim() || part === '.' || part === '..')) return null;
+            return { domain, type: 'path', value };
+        }
+
+        function label(board) {
+            return board.type === 'query' ? '?' + board.key + '=' + board.value : board.value;
+        }
+
+        function same(first, second) {
+            return !!first && !!second && first.domain === second.domain && first.type === second.type
+                && first.key === second.key && first.value === second.value;
+        }
+
+        function list(raw) {
+            const result = new Map();
+            if (!Array.isArray(raw)) return [];
+            for (const item of raw) {
+                const board = normalizeBoard(item);
+                if (board) result.set(board.domain + label(board), board);
+            }
+            return [...result.values()];
+        }
+
+        function parse(domain, text) {
+            if (!domainOf(domain)) throw new Error('올바른 게시판 도메인을 입력해 주세요.');
+            const value = typeof text === 'string' ? text.trim() : '';
+            const query = value.match(/^\?([^=]+)=(.+)$/);
+            const board = query
+                ? normalizeBoard({ domain, type: 'query', key: query[1], value: decode(query[2]) })
+                : normalizeBoard({ domain, type: 'path', value: decodePath(value) });
+            if (!board) throw new Error('게시판 경로(/board/free) 또는 게시판 식별자 하나(?board=books)를 입력해 주세요.');
+            return board;
+        }
+
+        function queryKey(domain, key) {
+            return builtins.includes(domain) && key.toLowerCase() === 'bo_table' ? 'bo_table' : key;
+        }
+
+        function detect(href, pattern = '') {
+            const url = pageUrl(href);
+            if (!url) return null;
+            const domain = domainOf(url.hostname);
+            // id는 게시글 번호로도 쓰이므로 게시판을 구분하는 주소가 확인된 경우에만 자동 선택한다.
+            const dc = domain === 'gall.dcinside.com' && /^\/(?:(?:mgallery|mini)\/)?board\/(?:lists|view)\/?$/.test(url.pathname);
+            const keys = [...url.searchParams].filter(([key]) => boardKeys.has(queryKey(domain, key)) || (dc && key === 'id'));
+            if (keys.length > 1) return null;
+            if (keys.length) {
+                const [[key, value]] = keys;
+                return normalizeBoard({ domain, type: 'query', key, value });
+            }
+            if (domain === 'chating.wiki') {
+                const value = wikiPath(url.pathname);
+                return /^\/게시판\/[^/]+\/(?:[^/]+|무협\/선협)$/.test(value)
+                    ? normalizeBoard({ domain, type: 'path', value }) : null;
+            }
+            const path = decodePath(url.pathname).replace(/\/+$/, '')
+                .replace(/\/(?:(?:page|post|view|글)\/)?\d+$/i, '').replace(/\/lists?$/i, '');
+            if (/\/(?:boards?|forums?|bbs|게시판|lists?|view|write|read|post|page|search|\d+|[^/]+\.\w+)$/i.test(path)) return null;
+            // 직접 등록한 고정 경로는 현재 게시판과 정확히 맞을 때만 사용한다.
+            const registered = decodePath(pattern).replace(/\/\*?$/, '');
+            if (path !== registered && !/^\/(?:(?:boards?|forums?|bbs|게시판)\/[^/]+|books|novels|comics)$/i.test(path)) return null;
+            return normalizeBoard({ domain, type: 'path', value: path });
+        }
+
+        function matches(raw, href) {
+            const board = normalizeBoard(raw);
+            const url = pageUrl(href);
+            if (!board || !url || domainOf(url.hostname) !== board.domain) return false;
+            if (board.type === 'path') {
+                const path = decodePath(url.pathname);
+                return path === board.value || path.startsWith(board.value + '/');
+            }
+            const pairs = [...url.searchParams].filter(([key]) => queryKey(board.domain, key) === board.key);
+            return pairs.length === 1 && same(board, normalizeBoard({ ...board, value: pairs[0][1] }));
+        }
+
+        async function save(raw, disabled) {
+            const board = normalizeBoard(raw);
+            if (!board || typeof disabled !== 'boolean') throw new Error('게시판 매칭 설정을 확인해 주세요.');
+            try {
+                const response = await chrome.runtime.sendMessage({ action: 'SET_BOARD_MATCHING_DISABLED', board, disabled });
+                if (response?.ok) return response;
+            } catch {}
+            throw new Error('게시판 매칭 설정을 저장하지 못했습니다. 다시 시도해 주세요.');
+        }
+
+        return { list, label, parse, detect, matches, same, save, wikiPath };
+    })();
+
     function validSelector(css) {
         // 서비스 워커에는 DOM이 없다. 편집과 가져오기는 브라우저의 CSS 파서로 확인한다.
         if (!css || typeof document === 'undefined') return true;
@@ -292,7 +430,7 @@ const SiteRules = (() => {
     }
 
     return {
-        host, matchesHost, builtins, normalize, validate, resolve, upsert, remove, splitSelectors, joinSelectors,
+        host, matchesHost, builtins, boardMatching, normalize, validate, resolve, upsert, remove, splitSelectors, joinSelectors,
         viewLabels, hiddenModesFor, setHiddenModes, visibilitySelectors, exportJSON, importJSON, migrate, migrateStorage
     };
 })();

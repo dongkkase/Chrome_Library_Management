@@ -259,8 +259,94 @@ const BookMatchUI = (() => {
         if (!panel) return;
         const enabled = value !== false;
         const input = panel.querySelector('.bm-qh-matching-input');
+        const globalInput = panel.querySelector('.bm-qh-global-matching');
+        if (globalInput) {
+            globalInput.checked = enabled;
+            panel.querySelector('.bm-qh-global-hint').hidden = enabled;
+        }
         input.checked = enabled;
-        input.title = enabled ? '매칭 켜짐 · 클릭하여 끄기' : '매칭 꺼짐 · 클릭하여 켜기';
+        input.title = (globalInput ? '전체 ' : '') + (enabled ? '매칭 켜짐 · 클릭하여 끄기' : '매칭 꺼짐 · 클릭하여 켜기');
+    }
+
+    function setHidePanelBoardMatching(panel, board) {
+        const input = panel?.querySelector('.bm-qh-board-matching');
+        if (!input || !board) return;
+        if (!board.pending) input.checked = board.enabled;
+        input.disabled = !board.label || !!board.pending;
+        const scope = panel.querySelector('.bm-qh-board-scope');
+        const description = board.label || '사이트 및 게시판 규칙에서 주소를 지정하세요.';
+        if (scope.textContent !== description) scope.textContent = description;
+        const button = panel.querySelector('.bm-qh-matching-menu-btn');
+        button.classList.toggle('is-excluded', !board.enabled);
+        button.title = board.enabled ? '매칭 설정' : '매칭 설정 · 이 게시판 매칭 제외 중';
+        button.setAttribute('aria-label', button.title);
+    }
+
+    function createPanelSwitch(id, name, text, onChange) {
+        const label = document.createElement('label');
+        label.className = 'bm-qh-label';
+        const track = document.createElement('span');
+        track.className = 'bm-toggle-switch';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.id = id;
+        input.setAttribute('role', 'switch');
+        input.setAttribute('aria-label', name);
+        const slider = document.createElement('span');
+        slider.className = 'bm-slider';
+        slider.setAttribute('aria-hidden', 'true');
+        const thumb = document.createElement('span');
+        thumb.className = 'bm-switch-thumb';
+        slider.appendChild(thumb);
+        if (text) {
+            const caption = document.createElement('span');
+            caption.className = 'bm-switch-text';
+            caption.textContent = text;
+            slider.appendChild(caption);
+        } else {
+            label.textContent = name;
+        }
+        input.addEventListener('change', () => {
+            if (typeof LibraryMotion !== 'undefined') LibraryMotion.toggleSwitch(thumb, input.checked);
+            onChange(input.checked);
+        });
+        track.append(input, slider);
+        label.appendChild(track);
+        return { label, input };
+    }
+
+    function appendMatchingMenu(panel, prefix, changeGlobal, changeBoard) {
+        const menu = document.createElement('div');
+        menu.id = `${prefix}-qh-matching-menu`;
+        menu.className = 'bm-qh-matching-menu';
+        menu.setAttribute('popover', 'auto');
+        menu.setAttribute('role', 'dialog');
+        menu.setAttribute('aria-label', '매칭 설정');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.id = `${prefix}-qh-matching-menu-btn`;
+        button.className = 'bm-qh-matching-menu-btn';
+        button.textContent = '▾';
+        button.setAttribute('popovertarget', menu.id);
+        button.setAttribute('aria-controls', menu.id);
+        button.setAttribute('aria-haspopup', 'dialog');
+        button.setAttribute('aria-expanded', 'false');
+        menu.addEventListener('beforetoggle', event => button.setAttribute('aria-expanded', String(event.newState === 'open')));
+
+        const globalSwitch = createPanelSwitch(`${prefix}-qh-global-matching`, '전체 매칭', '', changeGlobal);
+        globalSwitch.input.className = 'bm-qh-global-matching';
+        const hint = document.createElement('div');
+        hint.className = 'bm-qh-global-hint';
+        hint.setAttribute('role', 'status');
+        hint.textContent = '전체 매칭을 켜면 게시판 설정이 적용됩니다.';
+        const boardSwitch = createPanelSwitch(`${prefix}-qh-board-matching`, '이 게시판 매칭', '', changeBoard);
+        boardSwitch.input.className = 'bm-qh-board-matching';
+        const scope = document.createElement('div');
+        scope.id = `${prefix}-qh-board-scope`;
+        scope.className = 'bm-qh-board-scope';
+        boardSwitch.input.setAttribute('aria-describedby', scope.id);
+        menu.append(globalSwitch.label, hint, boardSwitch.label, scope);
+        panel.append(button, menu);
     }
 
     function createHidePanel(settings, onChange, prefix = 'bm', demo = false) {
@@ -291,32 +377,10 @@ const BookMatchUI = (() => {
         bodyInner.className = 'bm-qh-body-inner';
         for (const [type, labelText] of [['exclude', '제외'], ['complete', '완결'], ['incomplete', '미완'], ['translate', '번역'], ['new', '신작']]) {
             const key = `hide${type[0].toUpperCase()}${type.slice(1)}`;
-            const label = document.createElement('label');
-            label.className = 'bm-qh-label';
-            const switchElement = document.createElement('span');
-            switchElement.className = 'bm-toggle-switch';
-            const input = document.createElement('input');
-            input.type = 'checkbox';
-            input.id = `${prefix}-qh-${type}`;
-            input.setAttribute('role', 'switch');
-            input.setAttribute('aria-label', `${labelText} 게시물 숨김`);
+            const { label, input } = createPanelSwitch(`${prefix}-qh-${type}`, `${labelText} 게시물 숨김`, labelText,
+                checked => onChange(key, checked));
             input.checked = !!settings[key];
             input.dataset.hideSetting = key;
-            const slider = document.createElement('span');
-            slider.className = 'bm-slider';
-            slider.setAttribute('aria-hidden', 'true');
-            const thumb = document.createElement('span');
-            thumb.className = 'bm-switch-thumb';
-            const text = document.createElement('span');
-            text.className = 'bm-switch-text';
-            text.textContent = labelText;
-            slider.append(thumb, text);
-            input.addEventListener('change', () => {
-                if (typeof LibraryMotion !== 'undefined') LibraryMotion.toggleSwitch(thumb, input.checked);
-                onChange(key, input.checked);
-            });
-            switchElement.append(input, slider);
-            label.appendChild(switchElement);
             content.appendChild(label);
         }
         toggle.addEventListener('click', () => {
@@ -326,32 +390,14 @@ const BookMatchUI = (() => {
             onChange('quickHidePanelCollapsed', collapsed);
             if (typeof LibraryMotion !== 'undefined') LibraryMotion.resize(panel, previousBounds);
         });
-        const matchingLabel = document.createElement('label');
-        matchingLabel.className = 'bm-qh-label bm-qh-matching';
-        const matchingSwitch = document.createElement('span');
-        matchingSwitch.className = 'bm-toggle-switch';
-        const matchingInput = document.createElement('input');
-        matchingInput.type = 'checkbox';
-        matchingInput.id = `${prefix}-qh-matching`;
-        matchingInput.className = 'bm-qh-matching-input';
-        matchingInput.setAttribute('role', 'switch');
-        matchingInput.setAttribute('aria-label', '도서 매칭');
-        const matchingSlider = document.createElement('span');
-        matchingSlider.className = 'bm-slider';
-        matchingSlider.setAttribute('aria-hidden', 'true');
-        const matchingThumb = document.createElement('span');
-        matchingThumb.className = 'bm-switch-thumb';
-        const matchingText = document.createElement('span');
-        matchingText.className = 'bm-switch-text';
-        matchingText.textContent = '매칭';
-        matchingSlider.append(matchingThumb, matchingText);
-        matchingSwitch.append(matchingInput, matchingSlider);
-        matchingLabel.appendChild(matchingSwitch);
-        matchingInput.addEventListener('change', () => {
-            setHidePanelMatchingEnabled(panel, matchingInput.checked);
-            if (typeof LibraryMotion !== 'undefined') LibraryMotion.toggleSwitch(matchingThumb, matchingInput.checked);
-            onChange('matchingEnabled', matchingInput.checked);
-        });
+        const hasMenu = !demo && !!settings.boardMatching;
+        function changeGlobal(checked) {
+            setHidePanelMatchingEnabled(panel, checked);
+            onChange('matchingEnabled', checked);
+        }
+        const matching = createPanelSwitch(`${prefix}-qh-matching`, hasMenu ? '전체 매칭' : '도서 매칭', '매칭', changeGlobal);
+        matching.label.className = 'bm-qh-label bm-qh-matching';
+        matching.input.className = 'bm-qh-matching-input';
         bodyInner.appendChild(content);
         if (demo) {
             const caption = document.createElement('small');
@@ -363,7 +409,11 @@ const BookMatchUI = (() => {
             bodyInner.appendChild(caption);
         }
         body.appendChild(bodyInner);
-        panel.append(heading, body, toggle, matchingLabel);
+        panel.append(heading, body, toggle, matching.label);
+        if (hasMenu) {
+            appendMatchingMenu(panel, prefix, changeGlobal, checked => onChange('boardMatchingEnabled', checked));
+            setHidePanelBoardMatching(panel, settings.boardMatching);
+        }
         setHidePanelCollapsed(panel, settings.quickHidePanelCollapsed);
         setHidePanelMatchingEnabled(panel, settings.matchingEnabled);
         return panel;
@@ -387,5 +437,5 @@ const BookMatchUI = (() => {
             </div>`;
     }
 
-    return { getPresentation, getMatchPresentation, getSiteResolution, getUpgrades, shouldHidePost, displayMatchScore, matchScoreHtml, boardColumnCounts, createBoardViewControl, setBoardView, createHidePanel, setHidePanelCollapsed, setHidePanelMatchingEnabled, quickActionsStyle, quickButtonStyle, quickButtons, getQuickPreferences, getQuickSettingsSignature, renderQuickButtonContent, missingPopoverStyle, missingPopoverHtml };
+    return { getPresentation, getMatchPresentation, getSiteResolution, getUpgrades, shouldHidePost, displayMatchScore, matchScoreHtml, boardColumnCounts, createBoardViewControl, setBoardView, createHidePanel, setHidePanelCollapsed, setHidePanelMatchingEnabled, setHidePanelBoardMatching, quickActionsStyle, quickButtonStyle, quickButtons, getQuickPreferences, getQuickSettingsSignature, renderQuickButtonContent, missingPopoverStyle, missingPopoverHtml };
 })();

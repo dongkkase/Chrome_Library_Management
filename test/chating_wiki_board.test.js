@@ -63,6 +63,7 @@ test('채팅위키 게시판: 새 목록 구조와 기존 목록의 매칭 및 �
             const globalHideSelector = config.hideSelector;
             const titleCorrections = {};
             let currentStorageData = {};
+            const currentBoardMatching = null;
             const ensureQuickUIStyles = () => {};
             const isSupportSingleCharEnabled = false;
             const isShowListQuickBtn = true, isAllowedBoard = true;

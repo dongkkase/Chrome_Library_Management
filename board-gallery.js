@@ -58,12 +58,7 @@ const BoardGallery = (() => {
         if (site.gallery === 'custom') {
             return `boardView:custom:${url.hostname}:${site.pattern || table || path}`;
         }
-        if (site.gallery === 'wiki') {
-            // 게시글 번호와 페이지가 바뀌어도 같은 게시판의 보기 설정을 사용한다.
-            try {
-                path = decodeURI(path).split('/글/')[0].replace(/\/(?:page\/)?\d+$/i, '');
-            } catch (error) {}
-        }
+        if (site.gallery === 'wiki') path = SiteRules.boardMatching.wikiPath(url.pathname);
         return `boardView:${site.url}:${table ? table.toLowerCase() : path}`;
     }
 

@@ -29,6 +29,8 @@ test('옵션의 사이트 규칙을 실제 DOM에서 관리한다', { skip: !chr
             const listeners = [], messages = [], prompts = [], toasts = [];
             const activated = [], updated = [];
             let stored = ['board.example'], copies = '', approved = true, closed = false;
+            let boards = [{ domain: 'removed.example', type: 'path', value: '/board/free' }];
+            let failBoardSave = false;
             let tabId = 7, tabUrl = 'https://board.example/books/list';
             const activeTab = () => ({ id: tabId, windowId: 1, active: true, url: tabUrl });
             window.close = () => { closed = true; };
@@ -36,6 +38,17 @@ test('옵션의 사이트 규칙을 실제 DOM에서 관리한다', { skip: !chr
             Object.defineProperty(navigator, 'clipboard', { value: { writeText: text => { copies = text; } } });
             const chrome = {
                 storage: { onChanged: { addListener: listener => listeners.push(listener) } },
+                runtime: {
+                    sendMessage: async ({ action, board, disabled }) => {
+                        if (action !== 'SET_BOARD_MATCHING_DISABLED' || failBoardSave) {
+                            return { ok: false, error: '저장 실패' };
+                        }
+                        const next = boards.filter(item => !SiteRules.boardMatching.same(item, board));
+                        if (disabled) next.push(board);
+                        await storageLocalSet({ disabledMatchingBoards: next });
+                        return { ok: true };
+                    }
+                },
                 tabs: {
                     query: async options => options.active && options.currentWindow ? [activeTab()] : [],
                     onActivated: { addListener: listener => activated.push(listener) },
@@ -45,10 +58,12 @@ test('옵션의 사이트 규칙을 실제 DOM에서 관리한다', { skip: !chr
             };
             const escapeOptionsHtml = String;
             const showInfoToast = text => toasts.push(text);
-            const storageLocalGet = async () => ({ allowedSites: stored });
+            const storageLocalGet = async () => ({ allowedSites: stored, disabledMatchingBoards: boards });
             const storageLocalSet = async data => {
-                stored = data.allowedSites;
-                listeners.forEach(listener => listener({ allowedSites: { newValue: stored } }, 'local'));
+                if ('allowedSites' in data) stored = data.allowedSites;
+                if ('disabledMatchingBoards' in data) boards = data.disabledMatchingBoards;
+                const changes = Object.fromEntries(Object.entries(data).map(([key, newValue]) => [key, { newValue }]));
+                listeners.forEach(listener => listener(changes, 'local'));
             };
             (${runTests.toString()})().then(() => document.body.textContent = 'PASSED')
                 .catch(error => document.body.textContent = error.stack);
@@ -113,7 +128,7 @@ async function runTests() {
     const toggleMode = (index, mode) => click(hiddenRow(index).querySelector('input[value="' + mode + '"]'));
     const set = (key, value) => {
         id(key).value = value;
-        id(key).dispatchEvent(new Event('input'));
+        id(key).dispatchEvent(new Event('input', { bubbles: true }));
     };
     const manager = SiteManager.create();
     await manager.refresh();
@@ -129,6 +144,50 @@ async function runTests() {
     await settle();
     const specific = current('board.example', '/books/*');
     check(!specific.querySelector('input').checked, '현재 사이트를 강조하면서 중지된 규칙을 켰습니다.');
+
+    const boardPanel = id('boardMatchingPanel');
+    const boardGroups = () => [...id('boardMatchingList').querySelectorAll('h5')].map(title => title.textContent);
+    const boardLabels = () => selectors('boardMatchingList');
+    const addBoard = id('excludeBoardBtn');
+    check(!boardPanel.open && boardPanel.querySelector('summary').textContent.includes('매칭 제외 게시판 1개'), '매칭 제외 게시판 개수');
+    await click(boardPanel.querySelector('summary'));
+    check(boardGroups().join() === 'removed.example' && boardLabels().join() === '/board/free', '삭제된 사이트의 예외 확인');
+    await click(id('boardMatchingList').querySelector('button'));
+    check(!boards.length && id('boardMatchingCount').textContent === '0개', '삭제된 사이트의 매칭 제외 해제');
+    await navigate('https://www.tcafe21.com/bbs/board.php?bo_table=free&page=2&token=private');
+    check(id('boardMatchingDomain').value === 'tcafe21.com' && id('boardMatchingAddress').value === '?bo_table=free',
+        '기본 사이트의 도메인과 게시판 식별자만 자동 입력해야 합니다.');
+    await click(addBoard);
+    check(boardGroups().join() === 'tcafe21.com' && boardLabels().join() === '?bo_table=free', '기본 사이트 게시판 매칭 제외');
+    check(current('tcafe21.com').textContent.includes('이 게시판 매칭 제외'), '현재 게시판의 제외 상태 표시');
+    const badge = current('tcafe21.com').querySelector('.site-current');
+    check(badge.getBoundingClientRect().right <= badge.parentElement.getBoundingClientRect().right + 1,
+        '게시판 매칭 제외 표시가 사이트 사용 스위치 영역을 침범합니다.');
+    await navigate('https://www.tcafe21.com/bbs/board.php?bo_table=books');
+    check(!current('tcafe21.com').textContent.includes('이 게시판 매칭 제외'), '다른 게시판에 제외 상태가 남았습니다.');
+    await navigate('https://m.board.example/bbs/board.php?bo_table=books&wr_id=1');
+    check(id('boardMatchingDomain').value === 'm.board.example' && id('boardMatchingAddress').value === '?bo_table=books',
+        '사용자가 등록한 사이트는 실제 하위 도메인을 사용해야 합니다.');
+    await click(addBoard);
+    set('boardMatchingDomain', 'board.example');
+    set('boardMatchingAddress', '/board/news');
+    await navigate(initialUrl);
+    failBoardSave = true;
+    await click(addBoard);
+    check(boards.length === 2 && id('boardMatchingAddress').value === '/board/news', '탭 변경과 저장 실패 후 입력값 보존');
+    failBoardSave = false;
+    await click(addBoard);
+    set('boardMatchingAddress', '?board=books');
+    await click(addBoard);
+    check(stored === sites && boards.length === 4 && boardGroups().length === 3 && boardLabels().includes('?board=books'),
+        '여러 규칙이 있는 사이트에서 매칭 제외 항목을 한 번씩만 표시하고 기존 규칙을 유지해야 합니다.');
+    check(boardPanel.scrollWidth <= boardPanel.clientWidth, '매칭 제외 게시판 영역이 사이드 패널 너비를 벗어났습니다.');
+    set('boardMatchingAddress', '?board=books');
+    await click(addBoard);
+    check(boards.length === 4 && toasts.at(-1).includes('이미'), '동일한 제외 항목 중복 등록');
+    await storageLocalSet({ disabledMatchingBoards: [] });
+    check(!boardLabels().length && id('boardMatchingCount').textContent === '0개', '다른 탭에서 변경된 매칭 제외 목록 반영');
+    await click(boardPanel.querySelector('summary'));
     await editCurrent('board.example', '/books/*');
     check(id('site-selector').value === '.book', '사용을 중지한 게시판 규칙의 제목을 불러오지 못했습니다.');
     set('site-selector', '.unsaved');

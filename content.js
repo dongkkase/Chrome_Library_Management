@@ -1,5 +1,5 @@
 // [사이트 분리 로직] 사이트별로 허용할 다운로드 모듈을 제한합니다.
-const BM_STORAGE_DEFAULTS = { allowedSites: [], missingVolsMap: {}, titleCorrections: {}, editionKeywords: getDefaultEditionKeywords(), filterWords: [], bookStoreChange: null, showDownloadUI: true, hideUselessComments: true, connectEverything: false, showListQuickBtn: false, showListQuickBtnHover: false, quickButtonVisibility: {}, quickButtonsCompact: false, quickButtonsMini: false, useCustomTheme: false, galleryColumns: 0, tileColumns: 0, supportSingleChar: false, hideExclude: false, hideComplete: false, hideIncomplete: false, hideTranslate: false, hideNew: false, hideQuickMenu: false, quickHidePanelCollapsed: false, matchingEnabled: true };
+const BM_STORAGE_DEFAULTS = { allowedSites: [], disabledMatchingBoards: [], missingVolsMap: {}, titleCorrections: {}, editionKeywords: getDefaultEditionKeywords(), filterWords: [], bookStoreChange: null, showDownloadUI: true, hideUselessComments: true, connectEverything: false, showListQuickBtn: false, showListQuickBtnHover: false, quickButtonVisibility: {}, quickButtonsCompact: false, quickButtonsMini: false, useCustomTheme: false, galleryColumns: 0, tileColumns: 0, supportSingleChar: false, hideExclude: false, hideComplete: false, hideIncomplete: false, hideTranslate: false, hideNew: false, hideQuickMenu: false, quickHidePanelCollapsed: false, matchingEnabled: true };
 
 function isExtensionContextValid() {
     try {
@@ -478,6 +478,7 @@ let globalSiteCss = '';
 let globalThemeCss = '';
 let boardGallery = null;
 let currentBoardUrl = '';
+let currentBoardMatching = null;
 let useGalleryByDefault = false;
 let customRule = null;
 let activeConfig = null;
@@ -903,6 +904,44 @@ function updateBoardContext(config) {
     const themeGallery = isBoardFilterUrlMatched(config.boardFilter2, currentBoardUrl);
     isAllowedBoard = !config.boardFilter || themeGallery || isBoardFilterUrlMatched(config.boardFilter, currentBoardUrl);
     useGalleryByDefault = isCustomThemeEnabled && themeGallery;
+    updateBoardMatching();
+}
+
+function updateBoardMatching() {
+    if (!isTargetSite) {
+        currentBoardMatching = null;
+        return;
+    }
+    // 주소 판정은 게시판 이동과 설정 변경 때만 수행한다. 제목별 매칭은 판정 결과를 공유한다.
+    const rules = SiteRules.boardMatching;
+    const disabled = rules.list(currentStorageData.disabledMatchingBoards)
+        .find(board => rules.matches(board, currentBoardUrl));
+    const board = disabled || rules.detect(currentBoardUrl, customRule?.pattern);
+    setBookMatchingEnabled(currentStorageData.matchingEnabled, {
+        board,
+        enabled: !disabled,
+        label: board ? rules.label(board) : '',
+        pending: false
+    });
+}
+
+async function changeBoardMatching(enabled) {
+    const state = currentBoardMatching;
+    if (!state?.board || state.pending || currentBoardUrl !== window.location.href) return;
+    const panel = document.getElementById('bm-quick-hide-panel');
+    state.pending = true;
+    BookMatchUI.setHidePanelBoardMatching(panel, state);
+    try {
+        await SiteRules.boardMatching.save(state.board, !enabled);
+    } catch {
+        showInfoToast('게시판 매칭 설정을 저장하지 못했습니다. 다시 시도해 주세요.', true);
+    } finally {
+        // 저장 중 페이지 이동이나 다른 탭의 변경으로 교체된 상태는 덮어쓰지 않는다.
+        state.pending = false;
+        if (state === currentBoardMatching) {
+            BookMatchUI.setHidePanelBoardMatching(document.getElementById('bm-quick-hide-panel'), state);
+        }
+    }
 }
 
 function applyDataSettings(data) {
@@ -1375,8 +1414,10 @@ function injectQuickHidePanel() {
         hideTranslate: isHideTranslate,
         hideNew: isHideNew,
         quickHidePanelCollapsed: currentStorageData.quickHidePanelCollapsed,
-        matchingEnabled: currentStorageData.matchingEnabled
+        matchingEnabled: currentStorageData.matchingEnabled,
+        boardMatching: currentBoardMatching
     }, (key, checked) => {
+        if (key === 'boardMatchingEnabled') return changeBoardMatching(checked);
         if (key === 'quickHidePanelCollapsed') currentStorageData[key] = checked;
         if (key === 'matchingEnabled') setBookMatchingEnabled(checked);
         safeStorageSet({ [key]: checked });
@@ -2359,7 +2400,7 @@ function syncSiteTitleColorBadges(element) {
 }
 
 function isBookMatchingEnabled() {
-    return currentStorageData.matchingEnabled !== false;
+    return currentStorageData.matchingEnabled !== false && currentBoardMatching?.enabled !== false;
 }
 
 function rememberMatchingState(element, properties, rememberTitle = false) {
@@ -2410,12 +2451,15 @@ function clearBookMatching() {
     }
 }
 
-function setBookMatchingEnabled(value) {
-    const enabled = value !== false;
-    const changed = isBookMatchingEnabled() !== enabled;
-    currentStorageData.matchingEnabled = enabled;
-    BookMatchUI.setHidePanelMatchingEnabled(document.getElementById('bm-quick-hide-panel'), enabled);
-    if (!changed) return;
+function setBookMatchingEnabled(value, boardMatching = currentBoardMatching) {
+    const previous = isBookMatchingEnabled();
+    currentStorageData.matchingEnabled = value !== false;
+    currentBoardMatching = boardMatching;
+    const panel = document.getElementById('bm-quick-hide-panel');
+    BookMatchUI.setHidePanelMatchingEnabled(panel, currentStorageData.matchingEnabled);
+    if (boardMatching) BookMatchUI.setHidePanelBoardMatching(panel, boardMatching);
+    const enabled = isBookMatchingEnabled();
+    if (!isDataLoaded || !isTargetSite || previous === enabled) return;
     if (enabled) debouncedApplyStyles();
     else clearBookMatching();
 }
@@ -3945,6 +3989,10 @@ try {
             }
 
             if (changes.matchingEnabled) setBookMatchingEnabled(changes.matchingEnabled.newValue);
+            if (changes.disabledMatchingBoards) {
+                currentStorageData.disabledMatchingBoards = changes.disabledMatchingBoards.newValue || [];
+                updateBoardMatching();
+            }
 
             if (changes.enableShortcuts) {
                 bookShortcuts.setEnabled(changes.enableShortcuts.newValue);

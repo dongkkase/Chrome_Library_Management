@@ -203,7 +203,18 @@
                                 <span class="quick-setting-track" aria-hidden="true"><span class="quick-setting-thumb"></span></span>
                             </label>
                         </template>
-                        <details class="site-share">
+                        <details class="site-details" id="boardMatchingPanel">
+                            <summary>매칭 제외 게시판 <span id="boardMatchingCount">0개</span></summary>
+                            <p class="site-hint">게시판 주소를 확인한 뒤 매칭을 끄세요. <code>/board/free</code>는 하위 경로까지, <code>?board=books</code>는 게시판 값이 일치할 때만 적용됩니다. 갤러리와 요소 숨기기는 유지됩니다.</p>
+                            <form id="boardMatchingForm" autocomplete="off">
+                                <label>도메인<input type="text" id="boardMatchingDomain" placeholder="domain.com" list="boardMatchingSites" spellcheck="false" required></label>
+                                <datalist id="boardMatchingSites"></datalist>
+                                <label>게시판 주소<input type="text" id="boardMatchingAddress" placeholder="/board/free" spellcheck="false" required></label>
+                                <button type="submit" id="excludeBoardBtn">매칭 제외</button>
+                            </form>
+                            <div id="boardMatchingList"></div>
+                        </details>
+                        <details class="site-details site-share">
                             <summary>사이트 규칙 공유</summary>
                             <p class="site-hint">사용자 사이트와 직접 변경한 기본 사이트 규칙만 JSON으로 공유합니다. 공유 전에 주소 규칙이나 CSS 선택자에 개인 식별자가 포함되어 있는지 확인하세요.</p>
                             <div class="site-tools">

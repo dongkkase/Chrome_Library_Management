@@ -22,8 +22,17 @@ test('게시판 보기 전환과 설정 복원', {
     t.after(() => fs.rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
     const read = name => fs.readFileSync(path.join(root, name), 'utf8');
     const entry = JSON.parse(read('manifest.json')).content_scripts.find(item => item.js.includes('content.js'));
+    const background = read('background.js');
     const script = `
         const styles = ${JSON.stringify(entry.css.map(read).join('\n'))};
+        function createWorker(storage) {
+            let receive;
+            const chrome = { storage, runtime: { onMessage: { addListener(listener) { receive = listener; } } } };
+            ${read('site-rules.js')}
+            ${background.slice(background.indexOf('let boardMatchingQueue'), background.indexOf('async function performRidiSearch('))}
+            ${background.slice(background.indexOf('function getBookStoreErrorMessage('), background.indexOf('async function handleMissingVolUpdate('))}
+            return message => new Promise(resolve => receive(message, {}, resolve));
+        }
         function runExtension(window, document, chrome) {
             const location = window.location;
             const { CSSStyleSheet, AbortController } = document.defaultView;
@@ -55,7 +64,7 @@ test('게시판 보기 전환과 설정 복원', {
     const match = browser.stdout.match(/<pre id="results">([\s\S]*?)<\/pre>/);
     assert.ok(match, `브라우저 테스트 결과가 없습니다: ${browser.stderr}\n${browser.stdout}`);
     const results = JSON.parse(match[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
-    assert.equal(results.length, 30);
+    assert.equal(results.length, 34);
     for (const result of results) await t.test(result.name, () => assert.equal(result.ok, true, result.error));
 });
 
@@ -107,6 +116,7 @@ async function runBoardTests() {
                 }
             }
         };
+        const sendToWorker = createWorker(storage);
         async function open(href, html = table, observer = IntersectionObserver) {
             const frame = document.createElement('iframe');
             frame.width = 1024;
@@ -125,10 +135,14 @@ async function runBoardTests() {
             };
             const runtime = {
                 id: 'test', getURL: () => image, onMessage: { addListener: listener => messages.push(listener) },
-                sendMessage: (_, callback) => callback?.({ ok: true, bookList: [{ id: 1, title: '예시 도서', type: 'complete' }] })
+                sendMessage(message, callback) {
+                    if (message.action === 'SET_BOARD_MATCHING_DISABLED') return sendToWorker(message);
+                    callback?.({ ok: true, bookList: [{ id: 1, title: '예시 도서', type: 'complete' }] });
+                }
             };
+            const location = new URL(href);
             runExtension({
-                location: new URL(href), addEventListener: frame.contentWindow.addEventListener.bind(frame.contentWindow),
+                location, addEventListener: frame.contentWindow.addEventListener.bind(frame.contentWindow),
                 getComputedStyle: frame.contentWindow.getComputedStyle.bind(frame.contentWindow),
                 innerWidth: 1024, innerHeight: 768, IntersectionObserver: observer
             }, doc, { storage, runtime });
@@ -137,6 +151,11 @@ async function runBoardTests() {
             const button = mode => find(`${control} button[data-view="${mode}"]`);
             return {
                 frame, find, button,
+                async navigate(url) {
+                    location.href = url;
+                    frame.contentWindow.dispatchEvent(new Event('popstate'));
+                    await settle();
+                },
                 get picker() { return picker; },
                 send(request) {
                     let result;
@@ -157,7 +176,7 @@ async function runBoardTests() {
             };
         }
         try {
-            await run(open, settings, storage.local);
+            await run(open, settings, storage.local, sendToWorker);
             results.push({ name, ok: true });
         } catch (error) {
             results.push({ name, ok: false, error: error.stack });
@@ -1074,6 +1093,100 @@ async function runBoardTests() {
         send({ action: 'BM_SITE_TEST', rule: settings.allowedSites[0] });
         assert(!action('save') && page.picker.querySelector('.stats'), '읽기 전용 규칙 확인에 실패했습니다.');
         action('cancel').click();
+    });
+
+    const boardToggle = '#bm-qh-board-matching';
+    await check('기본 게시판 매칭만 끄면 새 탭과 상세 글까지 반영하고 보기와 다른 게시판은 유지한다', async (open, settings) => {
+        const base = 'https://lamu.club/bbs/board.php?bo_table=D2002';
+        Object.assign(settings, { matchingEnabled: true, hideNew: true, showListQuickBtn: true });
+        const page = await open(base);
+        const detail = await open(base + '&wr_id=123', '<div class="view-wrap"><h1>예시 도서</h1></div>');
+        const other = await open(base.replace('D2002', 'D2003'));
+        const otherSite = await open(base.replace('lamu.club', 'tcafe21.com'));
+        await page.choose('gallery');
+        page.find('#bm-qh-toggle-btn').click();
+        page.find('#bm-qh-matching-menu-btn').click();
+        const menu = page.find('#bm-qh-matching-menu');
+        assert(menu.matches(':popover-open') && display(menu) !== 'none', '접힌 상태에서 매칭 설정이 열리지 않습니다.');
+        assert(page.find(boardToggle).checked && page.find('.bm-qh-board-scope').textContent.toLowerCase() === '?bo_table=d2002',
+            '현재 게시판 범위를 안내하지 않습니다.');
+        assert(detail.find('h1 .book-badge') && page.find('.bm-quick-actions'), '목록과 상세 초기 매칭이 없습니다.');
+        page.find(boardToggle).click();
+        await settle();
+        const next = await open('https://www.lamu.club/bbs/board.php?page=3&bo_table=d2002&stx=검색어');
+        for (const item of [page, detail, next]) {
+            assert(!item.find(boardToggle).checked && item.find('#bm-qh-matching').checked, '게시판 설정과 전체 설정이 섞였습니다.');
+            assert(!item.find('.book-badge, .bm-quick-actions, [data-bm-matching-managed]'), '목록 또는 상세 매칭이 남아 있습니다.');
+        }
+        assert(display(page.find('tbody tr:nth-child(2)')) !== 'none', '매칭으로 숨긴 게시물이 복원되지 않았습니다.');
+        page.expect('gallery');
+        assert(other.find('.book-badge') && otherSite.find('.book-badge'), '다른 게시판이나 도메인까지 꺼졌습니다.');
+        page.find('#bm-qh-global-matching').click();
+        await settle();
+        assert(!other.find('.book-badge') && !page.find('.bm-qh-global-hint').hidden, '전체 매칭 끄기가 동작하지 않습니다.');
+        other.find('#bm-qh-matching').click();
+        await settle();
+        assert(other.find('.book-badge') && !page.find('.book-badge'), '전체 매칭을 켤 때 제외 항목을 잃었습니다.');
+        page.find(boardToggle).click();
+        await settle();
+        assert(detail.find('.book-badge') && page.find('.bm-quick-actions') && !settings.disabledMatchingBoards.length,
+            '제외 해제 후 기존 매칭이 복원되지 않았습니다.');
+    });
+
+    await check('포괄적인 사용자 규칙에서 게시판 이동과 수동 주소 제외를 구분한다', async (open, settings, local) => {
+        const rule = { ...userRule, pattern: '', hiddenSelector: '.promo' };
+        Object.assign(settings, { allowedSites: [rule], matchingEnabled: true });
+        const page = await open(userHref, userBoard);
+        await page.choose('tile');
+        page.find(boardToggle).click();
+        await settle();
+        page.expect('tile', '.feed');
+        assert(!page.find('.book-badge') && display(page.find('.promo')) === 'none', '사용자 지정 요소 숨김이 사라졌습니다.');
+        await page.navigate(userHref.replace('books', 'notice'));
+        assert(page.find('.book-badge') && page.find(boardToggle).checked, '같은 규칙의 다른 게시판이 꺼졌습니다.');
+        await page.navigate(userHref.replace('page=1', 'page=2'));
+        assert(!page.find('.book-badge') && !page.find(boardToggle).checked, '뒤로 이동 시 매칭이 남았습니다.');
+        await page.navigate('https://m.library.test/list?section=general');
+        assert(page.find(boardToggle).disabled && page.find('.book-badge'), '불명확한 게시판을 임의로 적용했습니다.');
+        await local.set({ disabledMatchingBoards: [{ domain: 'm.library.test', type: 'query', key: 'section', value: 'general' }] });
+        await settle();
+        assert(!page.find('.book-badge') && !page.find(boardToggle).disabled, '수동 주소를 퀵 메뉴에서 해제할 수 없습니다.');
+        page.find(boardToggle).click();
+        await settle();
+        assert(page.find('.book-badge') && settings.allowedSites[0] === rule, '수동 제외 해제 후 사이트 설정이 바뀌었습니다.');
+    });
+
+    await check('여러 탭의 동시 저장과 실패 후 재시도에서 게시판 목록을 보존한다', async (open, settings, local, send) => {
+        const action = 'SET_BOARD_MATCHING_DISABLED';
+        const board = { domain: 'library.test', type: 'path', value: '/board/free' };
+        const second = { ...board, value: '/board/books' };
+        const requests = [board, second, board].map(item => send({ action, board: item, disabled: true }));
+        const results = await Promise.all(requests);
+        assert(results.every(result => result.ok) && settings.disabledMatchingBoards.length === 2, '동시 저장 결과가 누락되거나 중복되었습니다.');
+        assert(!(await send({ action, board, disabled: 'no' })).ok, '잘못된 요청이 저장되었습니다.');
+        assert((await send({ action, board, disabled: false })).ok && settings.disabledMatchingBoards[0].value === second.value,
+            '실패 후 다른 게시판 설정을 잃었습니다.');
+        Object.assign(settings, { matchingEnabled: true, allowedSites: [userRule] });
+        const page = await open(userHref, userBoard);
+        local.set = async () => { throw new Error('저장 실패'); };
+        page.find(boardToggle).click();
+        await settle();
+        assert(page.find(boardToggle).checked && !page.find(boardToggle).disabled && page.find('.book-badge') &&
+            page.find('#book-manager-info-toast-container'), '실패한 설정이 적용되거나 실패 안내가 없습니다.');
+    });
+
+    await check('퀵 메뉴를 숨긴 경우에도 제외 목록 변경과 초기화를 즉시 적용한다', async (open, settings, local) => {
+        const board = { domain: 'library.test', type: 'path', value: '/board/free' };
+        Object.assign(settings, { matchingEnabled: true, hideQuickMenu: true, allowedSites: [{ ...userRule, pattern: '/board/*' }],
+            disabledMatchingBoards: [board] });
+        const page = await open('https://library.test/board/free/page/2', userBoard);
+        assert(!page.find('.book-badge, #bm-quick-dock'), '처음부터 제외한 게시판에서 매칭합니다.');
+        await local.set({ disabledMatchingBoards: [] });
+        await settle();
+        assert(page.find('.book-badge') && !page.find('#bm-quick-dock'), '제외 해제 시 퀵 메뉴가 나타나거나 매칭이 복원되지 않습니다.');
+        await local.set({ disabledMatchingBoards: [board] });
+        await settle();
+        assert(!page.find('.book-badge'), '퀵 메뉴 없이 게시판을 제외할 수 없습니다.');
     });
 
     return results;

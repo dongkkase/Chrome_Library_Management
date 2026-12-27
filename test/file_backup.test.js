@@ -295,15 +295,17 @@ test('백업을 끄면 자동 예약이 취소되고 즉시 파일 백업은 사
     assert.equal(h.state.requests.length, 1);
 });
 
-test('누락 권수와 사이트 설정 변경도 백업 내용에 포함한다', async () => {
+test('누락 권수와 사이트 설정, 매칭 제외 게시판도 백업 내용에 포함한다', async () => {
     const h = harness();
     await h.request('FILE_BACKUP_SET_ENABLED', { enabled: true });
-    await h.chrome.storage.local.set({ missingVolsMap: { 1: [2, 3] }, allowedSites: ['example.com'] });
+    const disabledMatchingBoards = [{ domain: 'example.com', type: 'path', value: '/board/free' }];
+    await h.chrome.storage.local.set({ missingVolsMap: { 1: [2, 3] }, allowedSites: ['example.com'], disabledMatchingBoards });
     await h.request();
     h.state.now += BACKUP_DELAY;
     await h.fire();
     assert.deepEqual(h.state.blobs[0].data.missingVolsMap, { 1: [2, 3] });
     assert.deepEqual(h.state.blobs[0].data.allowedSites, ['example.com']);
+    assert.deepEqual(h.state.blobs[0].data.disabledMatchingBoards, disabledMatchingBoards);
 });
 
 test('웹페이지 컨텍스트에서는 백업 생성과 설정 변경을 요청할 수 없다', async () => {

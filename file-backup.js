@@ -8,7 +8,7 @@ const FileBackup = (() => {
     const MAX_WAIT_MS = 30 * 60 * 1000;
     const FOLDER = 'LibraryMatchingManagerBackups';
     const OFFSCREEN_PAGE = 'file-backup-offscreen.html';
-    const CHANGE_KEYS = ['bookStoreChange', 'missingVolsMap', 'allowedSites', 'filterWords', 'editionKeywords'];
+    const CHANGE_KEYS = ['bookStoreChange', 'missingVolsMap', 'allowedSites', 'disabledMatchingBoards', 'filterWords', 'editionKeywords'];
     const downloadIds = new Set();
     let queue = Promise.resolve();
 
@@ -61,7 +61,7 @@ const FileBackup = (() => {
             const snapshot = includeBooks ? await bookStoreGetAllWithRevision() : null;
             const revision = snapshot ? snapshot.revision : await bookStoreGetRevision();
             const stored = await chrome.storage.local.get({
-                bookStoreChange: null, missingVolsMap: {}, allowedSites: [],
+                bookStoreChange: null, missingVolsMap: {}, allowedSites: [], disabledMatchingBoards: [],
                 filterWords: [], editionKeywords: getDefaultEditionKeywords()
             });
             const { bookStoreChange, ...settings } = stored;

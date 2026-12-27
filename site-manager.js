@@ -49,6 +49,11 @@ const SiteManager = (() => {
         const editor = byId('siteEditor');
         const domain = byId('siteInput');
         const pattern = byId('sitePattern');
+        const boardForm = byId('boardMatchingForm');
+        const boardDomain = byId('boardMatchingDomain');
+        const boardAddress = byId('boardMatchingAddress');
+        const boardList = byId('boardMatchingList');
+        const matching = SiteRules.boardMatching;
         const inputs = new Map();
         const selectorLists = new Map();
         const displayedRows = new Map();
@@ -65,6 +70,9 @@ const SiteManager = (() => {
         let pendingPick = null;
         let writes = Promise.resolve();
         let revision = 0;
+        let boardRevision = 0;
+        let disabledBoards = [];
+        let editingBoard = false;
 
         function run(button, task) {
             return ButtonUI.run(button, task).catch(error => {
@@ -97,6 +105,72 @@ const SiteManager = (() => {
             return element;
         }
 
+        function prefillBoard() {
+            const excluded = disabledBoards.find(board => matching.matches(board, activeUrl));
+            currentBadge.textContent = excluded ? '현재 사이트 · 이 게시판 매칭 제외' : '현재 사이트';
+            if (editingBoard) return;
+            const host = currentRule ? SiteRules.host(activeUrl) : '';
+            const board = host && (excluded || matching.detect(activeUrl, currentRule.pattern));
+            boardDomain.value = board?.domain || SiteRules.builtins.find(url => SiteRules.matchesHost(host, url)) || host;
+            boardAddress.value = board ? matching.label(board) : '';
+        }
+
+        function updateBoards(raw) {
+            boardRevision++;
+            disabledBoards = matching.list(raw);
+            prefillBoard();
+            byId('boardMatchingCount').textContent = disabledBoards.length + '개';
+            // 같은 도메인의 여러 규칙과 독립적으로 관리하고 사이트 삭제 후에도 해제할 수 있게 한다.
+            const groups = new Map();
+            boardList.replaceChildren();
+            for (const board of disabledBoards) {
+                if (!groups.has(board.domain)) {
+                    const title = document.createElement('h5');
+                    title.textContent = board.domain;
+                    const group = document.createElement('ul');
+                    group.className = 'site-selector-list';
+                    group.setAttribute('aria-label', board.domain + ' 매칭 제외 게시판');
+                    groups.set(board.domain, group);
+                    boardList.append(title, group);
+                }
+                const item = document.createElement('li');
+                const code = document.createElement('code');
+                code.textContent = matching.label(board);
+                const restore = button('제외 해제', async () => {
+                    await matching.save(board, false);
+                    showInfoToast('게시판 매칭 제외를 해제했습니다.');
+                });
+                restore.setAttribute('aria-label', board.domain + ' ' + code.textContent + ' 제외 해제');
+                item.append(code, restore);
+                groups.get(board.domain).append(item);
+            }
+        }
+
+        boardForm.addEventListener('input', event => {
+            if (event.target === boardDomain && !editingBoard) boardAddress.value = '';
+            editingBoard = true;
+        });
+        boardForm.onsubmit = event => {
+            event.preventDefault();
+            return run(byId('excludeBoardBtn'), async () => {
+                const host = boardDomain.value;
+                const address = boardAddress.value;
+                const board = matching.parse(host, address);
+                if (!isBuiltin(board.domain) && !saved.some(rule => SiteRules.matchesHost(board.domain, rule.url))) {
+                    throw new Error('기본 사이트 또는 등록한 사이트의 도메인을 입력하세요.');
+                }
+                if (disabledBoards.some(item => matching.same(item, board))) {
+                    throw new Error('이미 매칭에서 제외한 게시판입니다.');
+                }
+                await matching.save(board, true);
+                if (boardDomain.value === host && boardAddress.value === address) {
+                    editingBoard = false;
+                    boardAddress.value = '';
+                }
+                showInfoToast('이 게시판을 매칭에서 제외했습니다.');
+            });
+        };
+
         function revealCurrentSite() {
             const item = currentRule && displayedRows.get(labelOf(currentRule));
             if (!item || !list.clientHeight) return;
@@ -112,6 +186,7 @@ const SiteManager = (() => {
             // 검색 결과에 행이 없어도 버튼과 강조 표시는 같은 주소 규칙을 사용한다.
             const previousRule = currentRule;
             currentRule = SiteRules.resolve(saved, activeUrl) || SiteRules.resolve(SiteRules.builtins, activeUrl);
+            prefillBoard();
             byId('pickSiteLabel').textContent = currentRule ? '현재 사이트 수정' : '현재 사이트 등록';
             pickSite.title = currentRule ? labelOf(currentRule) + ' 규칙 수정' : '열린 게시판에서 목록 제목 선택';
             return !sameKey(previousRule, currentRule);
@@ -416,14 +491,21 @@ const SiteManager = (() => {
                 updateFields();
             }
             saved = next;
+            const domains = new Set([...saved.map(rule => rule.url), ...SiteRules.builtins]);
+            byId('boardMatchingSites').replaceChildren(...Array.from(domains, url => new Option(url)));
             const changed = updateCurrentRule();
             render(changed);
         }
 
         async function refresh() {
             const start = revision;
-            const [sites] = await Promise.all([read(), refreshActiveTab()]);
-            if (start === revision) update(sites);
+            const boardStart = boardRevision;
+            const [data] = await Promise.all([
+                storageLocalGet({ allowedSites: [], disabledMatchingBoards: [] }),
+                refreshActiveTab()
+            ]);
+            if (start === revision) update(Array.isArray(data.allowedSites) ? data.allowedSites : []);
+            if (boardStart === boardRevision) updateBoards(data.disabledMatchingBoards);
         }
 
         chrome.tabs.onActivated.addListener(refreshActiveTab);
@@ -433,7 +515,9 @@ const SiteManager = (() => {
         // 다른 옵션 탭이나 접힌 패널에서는 목록 높이가 0이므로 표시된 뒤 위치를 확인한다.
         new ResizeObserver(revealCurrentSite).observe(list);
         chrome.storage.onChanged.addListener((changes, area) => {
-            if (area === 'local' && changes.allowedSites) update(changes.allowedSites.newValue || []);
+            if (area !== 'local') return;
+            if (changes.allowedSites) update(changes.allowedSites.newValue || []);
+            if (changes.disabledMatchingBoards) updateBoards(changes.disabledMatchingBoards.newValue);
         });
         domain.addEventListener('input', updateFields);
         search.addEventListener('input', () => render());

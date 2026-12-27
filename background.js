@@ -558,6 +558,26 @@ async function ensureQuickUiStyles(sender) {
     return { ok: true };
 }
 
+// 여러 탭과 설정 화면에서 동시에 수정해도 다른 게시판의 변경을 보존한다.
+let boardMatchingQueue = Promise.resolve();
+
+function setBoardMatchingDisabled(raw, disabled) {
+    const write = boardMatchingQueue.then(async () => {
+        const rules = SiteRules.boardMatching;
+        const [board] = rules.list([raw]);
+        if (!board || typeof disabled !== 'boolean') throw new Error('게시판 주소와 매칭 설정을 확인해 주세요.');
+        const { disabledMatchingBoards } = await chrome.storage.local.get({ disabledMatchingBoards: [] });
+        const boards = rules.list(disabledMatchingBoards);
+        const index = boards.findIndex(item => rules.same(item, board));
+        if ((index >= 0) === disabled) return;
+        if (disabled) boards.push(board);
+        else boards.splice(index, 1);
+        await chrome.storage.local.set({ disabledMatchingBoards: boards });
+    });
+    boardMatchingQueue = write.catch(() => {});
+    return write;
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "RIGHT_CLICK_TITLE") {
     rememberRightClickedContext(sender.tab && sender.tab.id, sender.frameId, {
@@ -583,6 +603,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         ensureQuickUiStyles(sender).then(sendResponse).catch(error => {
             sendResponse({ ok: false, error: getBookStoreErrorMessage(error) });
         });
+        return true;
+    }
+
+    else if (message.action === 'SET_BOARD_MATCHING_DISABLED') {
+        setBoardMatchingDisabled(message.board, message.disabled).then(
+            () => sendResponse({ ok: true }),
+            error => sendResponse({ ok: false, error: getBookStoreErrorMessage(error) })
+        );
         return true;
     }
 
@@ -1399,6 +1427,7 @@ async function createDailySnapshot() {
             chrome.storage.local.get({
                 missingVolsMap: {},
                 allowedSites: [],
+                disabledMatchingBoards: [],
                 filterWords: [],
                 editionKeywords: getDefaultEditionKeywords()
             })

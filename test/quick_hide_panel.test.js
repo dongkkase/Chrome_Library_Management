@@ -112,7 +112,8 @@ function createPage(storage) {
         ${settingKeys}
         ${uiSource}
         let currentStorageData = {};
-        const isTargetSite = true;
+        let currentBoardMatching = { enabled: true, label: '?board=books' };
+        const isTargetSite = true, isDataLoaded = true;
         let isHideQuickMenu = false;
         let isHideExclude = false, isHideComplete = false, isHideIncomplete = false;
         let isHideTranslate = false, isHideNew = false;
@@ -190,7 +191,7 @@ test('매칭 토글은 접힌 상태에서도 독립 저장하고 새 페이지 
     const input = first.document.getElementById('bm-qh-matching');
     assert.equal(input.checked, true);
     assert.equal(input.getAttribute('role'), 'switch');
-    assert.equal(input.getAttribute('aria-label'), '도서 매칭');
+    assert.equal(input.getAttribute('aria-label'), '전체 매칭');
     input.checked = false;
     input.change();
     assert.deepEqual(first.matchingChanges, [false], '매칭 해제는 저장 이벤트 전에 즉시 적용합니다.');
@@ -226,6 +227,7 @@ test('매칭을 끄면 목록·상세 처리와 예약 프레임을 중지하고
     const calls = [];
     const frame = vm.runInNewContext(`
         const currentStorageData = { matchingEnabled: false };
+        const currentBoardMatching = null;
         const isDataLoaded = true, isTargetSite = true, isAllowedBoard = false;
         const globalDetailSelector = 'h1', globalTargetSelector = 'a';
         const globalAllowedDLs = ['gofile'], cachedBookList = [];

@@ -1020,6 +1020,7 @@ async function saveWithUndo(newList, successMsg, additionalValues = {}, previous
         const settingKeys = Object.keys(additionalValues);
         const knownSettingDefaults = {
             allowedSites: [],
+            disabledMatchingBoards: [],
             filterWords: [],
             editionKeywords: getDefaultEditionKeywords(),
             missingVolsMap: {},
@@ -1232,13 +1233,14 @@ document.getElementById('exportBtn').onclick = async () => {
         await ensureBookStoreReady();
         const [bookList, data] = await Promise.all([
             bookStoreGetAll(),
-            storageLocalGet({ missingVolsMap: {}, allowedSites: [], filterWords: [], editionKeywords: getDefaultEditionKeywords() })
+            storageLocalGet({ missingVolsMap: {}, allowedSites: [], disabledMatchingBoards: [], filterWords: [], editionKeywords: getDefaultEditionKeywords() })
         ]);
         // 객체(Object) 형태로 데이터를 묶어서 백업
         const exportData = {
             bookList,
             missingVolsMap: data.missingVolsMap,
             allowedSites: data.allowedSites,
+            disabledMatchingBoards: data.disabledMatchingBoards,
             filterWords: data.filterWords,
             editionKeywords: data.editionKeywords
         };
@@ -1296,6 +1298,9 @@ document.getElementById('fileInput').onchange = async (e) => {
             // 사이트 설정이 존재하면 복구
             if (Array.isArray(importedData.allowedSites)) {
                 restoredSettings.allowedSites = SiteRules.migrate(importedData.allowedSites);
+            }
+            if (Array.isArray(importedData.disabledMatchingBoards)) {
+                restoredSettings.disabledMatchingBoards = SiteRules.boardMatching.list(importedData.disabledMatchingBoards);
             }
 
             // 필터(금지어) 설정이 존재하면 복구
@@ -1385,6 +1390,9 @@ async function renderSnapshots() {
 
                     const restoredSettings = {};
                     if (Array.isArray(snap.data.allowedSites)) restoredSettings.allowedSites = SiteRules.migrate(snap.data.allowedSites);
+                    if (Array.isArray(snap.data.disabledMatchingBoards)) {
+                        restoredSettings.disabledMatchingBoards = SiteRules.boardMatching.list(snap.data.disabledMatchingBoards);
+                    }
                     if (Array.isArray(snap.data.filterWords)) restoredSettings.filterWords = snap.data.filterWords;
                     if (Array.isArray(snap.data.editionKeywords)) restoredSettings.editionKeywords = snap.data.editionKeywords;
                     if (snap.data.missingVolsMap && typeof snap.data.missingVolsMap === 'object' && !Array.isArray(snap.data.missingVolsMap)) {
