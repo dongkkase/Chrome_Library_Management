@@ -80,6 +80,32 @@ async function initializeBoardColumnSettings() {
     }
 }
 
+async function initializeFullTitleSetting() {
+    const checkbox = document.getElementById('showFullTitlesCheckbox');
+    let saved;
+    chrome.storage.onChanged.addListener((changes, area) => {
+        if (area !== 'local' || !changes.showFullTitles) return;
+        saved = changes.showFullTitles.newValue !== false;
+        checkbox.checked = saved;
+    });
+    const settings = await storageLocalGet({ showFullTitles: true });
+    saved ??= settings.showFullTitles !== false;
+    checkbox.checked = saved;
+    checkbox.disabled = false;
+    checkbox.addEventListener('change', async () => {
+        checkbox.disabled = true;
+        try {
+            await storageLocalSet({ showFullTitles: checkbox.checked });
+        } catch (error) {
+            checkbox.checked = saved;
+            showInfoToast('사이트 제목 전체 표시 설정을 저장하지 못했습니다.', true);
+            console.error('사이트 제목 전체 표시 설정 저장 실패:', error);
+        } finally {
+            checkbox.disabled = false;
+        }
+    });
+}
+
 function initializeQuickButtonSettings() {
     const grid = document.getElementById('quickButtonVisibilityControls');
     if (!grid) return Promise.resolve();
@@ -1884,6 +1910,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }, true);
     initializeOptionDisclosures();
     void runOptionsAsyncTask(initializeBoardColumnSettings, '게시물 수 설정 불러오기');
+    void runOptionsAsyncTask(initializeFullTitleSetting, '사이트 제목 전체 표시 설정 불러오기');
     void initializeQuickButtonSettings();
 
     document.querySelectorAll('.tab-btn').forEach(btn => {

@@ -64,7 +64,7 @@ test('게시판 보기 전환과 설정 복원', {
     const match = browser.stdout.match(/<pre id="results">([\s\S]*?)<\/pre>/);
     assert.ok(match, `브라우저 테스트 결과가 없습니다: ${browser.stderr}\n${browser.stdout}`);
     const results = JSON.parse(match[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'));
-    assert.equal(results.length, 34);
+    assert.equal(results.length, 37);
     for (const result of results) await t.test(result.name, () => assert.equal(result.ok, true, result.error));
 });
 
@@ -470,6 +470,95 @@ async function runBoardTests() {
         page.find('main').replaceChildren();
         await settle();
         assert(!page.find(control), '게시물 목록이 사라진 뒤 보기 버튼이 남았습니다.');
+    });
+
+    await check('채팅위키 일반 목록에서 제목 공간이 부족하면 배지를 내리고 제목과 댓글을 모두 표시한다', async (open, settings, local) => {
+        settings.matchingEnabled = true;
+        const { find, frame } = await open('https://chating.wiki/게시판/남성향/전체', `<style>
+            .cw-board-item { display: grid; grid-template-columns: minmax(0, 1fr) 180px; width: 590px; gap: 10px; }
+            .cw-board-item__title { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; }
+            .cw-aggregate-board-label { flex: 0 0 78px; }
+            .cw-board-item__headline { display: flex; min-width: 0; max-width: 100%; flex: 1 1 160px; gap: 6px; }
+            .cw-board-item__title strong { min-width: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+            .cw-post-media { display: inline-block; width: 45px; }
+            .cw-board-item__comments { flex: none; width: 30px; }
+            .cw-board-item__tags { flex: 0 0 100%; }
+        </style><section><div class="cw-board-item">
+            <div class="cw-board-item__title"><span class="cw-aggregate-board-label">무협/선협</span>
+                <span class="cw-board-item__headline"><strong><span class="cw-post-media"></span><a class="cw-material-evaluation-title-link" href="#post">예시 도서 1~432권 [1440px]</a></strong><em class="cw-board-item__comments">0</em></span>
+                <span class="cw-board-item__tags">구작 TXT 완결</span>
+            </div><span class="cw-board-item__meta">조회 33</span>
+        </div></section>`);
+        frame.width = 3840;
+        const rect = selector => find(selector).getBoundingClientRect();
+        const title = find('strong');
+        const badge = find('.book-badge');
+        assert(badge && title.scrollWidth <= title.clientWidth + 1, '기본 설정에서 제목이 잘립니다.');
+        assert(rect('.book-badge').top >= rect('.cw-board-item__headline').bottom
+            && rect('.cw-board-item__tags').top >= rect('.book-badge').bottom, '배지가 제목 또는 태그를 가립니다.');
+        assert(rect('.cw-material-evaluation-title-link').right <= rect('.cw-board-item__comments').left
+            && rect('.cw-board-item__comments').right < rect('.cw-board-item__meta').left, '댓글이나 조회수가 제목과 겹칩니다.');
+        await local.set({ showFullTitles: false });
+        await settle();
+        assert(getComputedStyle(title).textOverflow === 'ellipsis' && title.scrollWidth > title.clientWidth, '사이트 말줄임을 재현하지 못했습니다.');
+        await local.set({ showFullTitles: true });
+        await settle();
+        assert(title.scrollWidth <= title.clientWidth + 1 && find('.book-badge') === badge, '다시 켤 때 제목 또는 배지가 잘못 표시됩니다.');
+        find('.cw-board-item').style.width = '950px';
+        assert(rect('.book-badge').left >= rect('.cw-board-item__headline').right, '공간이 충분해도 배지를 내립니다.');
+    });
+
+    await check('기본 사이트에서 매칭되지 않은 긴 제목과 제목을 감싼 칸의 줄 수 제한을 해제한다', async (open, settings) => {
+        settings.matchingEnabled = true;
+        const title = '아직 등록하지 않은 매우 긴 제목 ' + 'LONGTITLE'.repeat(8);
+        const css = `<style>
+            .cell, .cell a, .cell strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+                max-height: 40px; line-height: 20px; overflow: hidden; width: 155px; }
+        </style>`;
+        for (const [url, row] of [
+            ['https://lamu.club/', `<div id="fboardlist"><div class="cell list-subject"><a href="#book"><strong>${title}</strong></a></div></div>`],
+            ['https://hellkaiv.net/', `<div class="tbl_head01"><div class="cell bo_tit"><a href="#book"><strong>${title}</strong></a></div></div>`],
+            ['https://ridibooks.com/', `<div class="infinite-scroll-component"><div><a class="cell" href="#book"><strong>${title}</strong></a></div></div>`],
+            ['https://amazon.co.jp/', `<div class="s-result-item"><a class="cell" href="#book"><strong>${title}</strong></a></div>`],
+            ['https://chating.wiki/게시판/남성향/전체', `<div class="cw-board-item"><a class="cell cw-board-item__title" href="#book"><strong>봄 1~1234권 [${title}]</strong></a></div>`],
+            ['https://chating.wiki/게시판/남성향/자게', `<a class="cw-board-item" href="#book"><span class="cell cw-board-item__title"><strong>${title}</strong></span></a>`]
+        ]) {
+            const { find } = await open(url, css + row);
+            const strong = find('.cell strong');
+            assert(!find('.book-badge, .bm-quick-actions'), '미등록 제목에 배지나 퀵 버튼이 추가되었습니다.');
+            assert(strong.scrollWidth <= strong.clientWidth + 1 && strong.clientHeight > 40
+                && find('.cell').clientHeight >= strong.scrollHeight - 1,
+                `${url} 제목 높이 ${strong.clientHeight}px, 필요한 높이 ${strong.scrollHeight}px, 표시 영역 ${find('.cell').clientHeight}px`);
+        }
+    });
+
+    await check('등록한 사이트에서는 목록과 상세 제목만 펼치고 설정과 매칭을 끄면 원래 스타일을 복원한다', async (open, settings, local) => {
+        settings.matchingEnabled = true;
+        settings.allowedSites = [{ url: 'library.test', selector: '.post', detailSelector: 'h1', excludeSelector: '.promo' }];
+        const title = '등록한 사이트의 긴 게시물 제목과 부제목 1~432권';
+        const style = 'display:block; width:124px; height:20px; line-height:20px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden;';
+        const { find } = await open('https://library.test/list', `<main>
+            <a class="post" style="${style}">${title}</a><h1 style="${style}">${title}</h1>
+            <a class="post" id="nested"><span aria-hidden="true" style="display:block; height:12px; overflow:hidden;">*</span><span class="title" style="${style}">${title}</span></a>
+            <a class="post promo" style="${style}">${title}</a><div class="author" style="${style}">${title}</div>
+        </main>`);
+        const expanded = node => node.clientHeight > 20 && node.scrollWidth <= node.clientWidth + 1;
+        const restored = node => node.clientHeight === 20 && getComputedStyle(node).textOverflow === 'ellipsis';
+        const checkTitles = verify => assert(verify(find('a')) && verify(find('h1')), '목록이나 상세 제목에 설정이 반영되지 않았습니다.');
+        checkTitles(expanded);
+        assert(expanded(find('#nested .title')) && find('#nested [aria-hidden]').clientHeight === 12, '제목 앞 아이콘의 크기가 바뀌거나 제목이 잘립니다.');
+        assert(restored(find('.promo')) && restored(find('.author')), '제외 요소나 작성자 영역을 변경했습니다.');
+        find('#nested').classList.remove('post');
+        await local.set({ showFullTitles: false });
+        await settle();
+        checkTitles(restored);
+        assert(restored(find('#nested .title')), '더 이상 매칭 대상이 아닌 요소에 제목 스타일이 남았습니다.');
+        await local.set({ showFullTitles: undefined });
+        await settle();
+        checkTitles(expanded);
+        await local.set({ matchingEnabled: false });
+        await settle();
+        checkTitles(restored);
     });
 
     await check('헬카이브 목록만 전환하고 대상 밖 표에는 보기 버튼을 추가하지 않는다', async open => {

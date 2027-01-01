@@ -11,6 +11,42 @@
     font-weight: inherit !important;
 }
 
+/* 사이트에 따라 링크, 제목을 감싼 칸 또는 안쪽 텍스트에 말줄임을 적용한다. */
+:root body [data-bm-full-title],
+:root body :is(.list-subject, .bo_tit):has([data-bm-full-title]),
+:root body :is(.title, .subject, .ellipsis, .truncate, [class*="line-clamp"], h1, h2, h3):has(> [data-bm-full-title]),
+:root body [data-bm-full-title]:not(.cw-board-item__title) :is(.nm-mark, .title, .subject, .ellipsis, .truncate, [class*="line-clamp"]),
+:root body [data-bm-full-title]:not(.cw-board-item__title) > :is(a, strong, b, h1, h2, h3, span:first-child):not(
+    :empty, [hidden], [aria-hidden="true"], :has(img, svg), .count, .comment-badge, .book-badge, .bm-quick-actions, .bm-site-color-badge
+),
+:root body .cw-board-item__title[data-bm-full-title] :is(.cw-board-item__headline, strong, .cw-material-evaluation-title-link) {
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    -webkit-line-clamp: unset !important;
+    line-clamp: none !important;
+}
+
+/* 제목과 댓글이 함께 들어갈 자리가 부족하면 배지를 다음 줄로 보낸다. */
+:root body [data-bm-full-title]:has(> .book-badge) {
+    flex-wrap: wrap !important;
+}
+:root body .cw-board-item__title[data-bm-full-title]:not([data-bm-gallery] *) > .cw-board-item__headline:has(+ .book-badge) {
+    flex-basis: auto !important;
+}
+:root body [data-bm-full-title] > .book-badge {
+    box-sizing: border-box !important;
+    max-width: calc(100% - 8px) !important;
+    flex-wrap: wrap !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
+}
+
 .bm-hide-panel,
 .bm-board-view {
     --bm-qh-panel: #ffffff;

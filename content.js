@@ -1,5 +1,5 @@
 // [사이트 분리 로직] 사이트별로 허용할 다운로드 모듈을 제한합니다.
-const BM_STORAGE_DEFAULTS = { allowedSites: [], disabledMatchingBoards: [], missingVolsMap: {}, titleCorrections: {}, editionKeywords: getDefaultEditionKeywords(), filterWords: [], bookStoreChange: null, showDownloadUI: true, hideUselessComments: true, connectEverything: false, showListQuickBtn: false, showListQuickBtnHover: false, quickButtonVisibility: {}, quickButtonsCompact: false, quickButtonsMini: false, useCustomTheme: false, galleryColumns: 0, tileColumns: 0, supportSingleChar: false, hideExclude: false, hideComplete: false, hideIncomplete: false, hideTranslate: false, hideNew: false, hideQuickMenu: false, quickHidePanelCollapsed: false, matchingEnabled: true };
+const BM_STORAGE_DEFAULTS = { allowedSites: [], disabledMatchingBoards: [], missingVolsMap: {}, titleCorrections: {}, editionKeywords: getDefaultEditionKeywords(), filterWords: [], bookStoreChange: null, showDownloadUI: true, hideUselessComments: true, connectEverything: false, showFullTitles: true, showListQuickBtn: false, showListQuickBtnHover: false, quickButtonVisibility: {}, quickButtonsCompact: false, quickButtonsMini: false, useCustomTheme: false, galleryColumns: 0, tileColumns: 0, supportSingleChar: false, hideExclude: false, hideComplete: false, hideIncomplete: false, hideTranslate: false, hideNew: false, hideQuickMenu: false, quickHidePanelCollapsed: false, matchingEnabled: true };
 
 function isExtensionContextValid() {
     try {
@@ -2419,6 +2419,11 @@ function rememberMatchingTitleState(element) {
     rememberMatchingState(element, ['background-color', 'padding', 'border-radius', 'text-decoration', 'color', 'opacity', 'font-weight'], true);
 }
 
+function clearFullTitleMarkers() {
+    // 동적으로 교체되어 현재 선택자에 잡히지 않는 제목 칸도 원래대로 되돌린다.
+    document.querySelectorAll('[data-bm-full-title]').forEach(element => element.removeAttribute('data-bm-full-title'));
+}
+
 function clearBookMatching() {
     if (applyStylesFrame) cancelAnimationFrame(applyStylesFrame);
     applyStylesFrame = null;
@@ -2443,6 +2448,7 @@ function clearBookMatching() {
         delete element.dataset.bmIsDetail;
     });
     document.querySelectorAll('.book-badge, .bm-quick-actions, .bm-badge-br, .bm-site-color-badge').forEach(element => element.remove());
+    clearFullTitleMarkers();
     document.querySelectorAll('[data-bm-site-color]').forEach(element => delete element.dataset.bmSiteColor);
     siteTitleColorObserver?.disconnect();
     if (contentVolPopover) {
@@ -3042,7 +3048,7 @@ function applyStyleToSingleLink(link) {
         else if (/^[ㄱ-ㅎㅏ-ㅣ\s]+$/.test(pureTitle)) skip = true;
         
         if (skip) {
-            link._bmData = { skip: true, raw: currentRawText, hasSiteTranslationEdition: hasContextTranslationEdition };
+            link._bmData = { skip: true, raw: currentRawText, originalText, hasSiteTranslationEdition: hasContextTranslationEdition };
         } else {
             const titleParts = getResolvedTitleMatchParts(resolvedTitle);
             
@@ -3054,6 +3060,8 @@ function applyStyleToSingleLink(link) {
         }
     }
 
+    // 채팅위키는 링크가 행 전체이거나 제목 안쪽에 있어도 제목 칸만 펼친다.
+    badgeTarget.toggleAttribute('data-bm-full-title', currentStorageData.showFullTitles !== false && !!link._bmData.originalText);
     if (link._bmData.skip) {
         removeBadge(link, titleStyleTarget);
         if (renderTargets.usesSeparateTargets) {
@@ -3256,7 +3264,7 @@ function applyStyleToDetailElement(el) {
         else if (/^[ㄱ-ㅎㅏ-ㅣ\s]+$/.test(pureTitle)) skip = true;
 
         if (skip) {
-            el._bmDetailData = { skip: true, raw: currentRawText };
+            el._bmDetailData = { skip: true, raw: currentRawText, originalText };
         } else {
             const titleParts = getResolvedTitleMatchParts(resolvedTitle);
             
@@ -3268,6 +3276,7 @@ function applyStyleToDetailElement(el) {
         }
     }
 
+    el.toggleAttribute('data-bm-full-title', currentStorageData.showFullTitles !== false && !!el._bmDetailData.originalText);
     if (el._bmDetailData.skip) {
         removeBadge(el);
         const act = actionsTarget.querySelector(':scope > .bm-quick-actions'); // 직계만 탐색
@@ -3277,13 +3286,7 @@ function applyStyleToDetailElement(el) {
         return;
     }
 
-    rememberMatchingState(el, ['white-space', 'overflow', 'text-overflow', 'word-break', 'height', 'line-height', 'margin-bottom', 'display']);
-    el.style.setProperty("white-space", "normal", "important");
-    el.style.setProperty("overflow", "visible", "important");
-    el.style.setProperty("text-overflow", "clip", "important");
-    el.style.setProperty("word-break", "break-all", "important");
-    el.style.setProperty("height", "auto", "important");
-    el.style.setProperty("line-height", "1");
+    rememberMatchingState(el, ['margin-bottom', 'display']);
     el.style.setProperty("margin-bottom", "10px", "important"); 
     
     if (window.getComputedStyle(el).display === 'inline') {
@@ -3888,6 +3891,7 @@ const BM_CONTENT_SETTING_KEYS = [
     'filterWords',
     'hideUselessComments',
     'connectEverything',
+    'showFullTitles',
     'showListQuickBtn',
     'showListQuickBtnHover',
     'quickButtonVisibility',
@@ -3908,6 +3912,9 @@ const BM_CONTENT_SETTING_KEYS = [
 function updateManagedStyleSheet() {
     const fixStyle = document.getElementById('bm-custom-style');
     if (!fixStyle) return;
+
+    // 퀵 메뉴를 숨겨도 제목 규칙은 사이트의 인라인 !important보다 우선한다.
+    if (currentStorageData.showFullTitles !== false) ensureQuickUIStyles();
 
     let styleContent = ".list-subject > div[style*=\"float:left\"], .list-subject > div[style*=\"float: left\"] { position: relative !important; z-index: 10 !important; } .list-subject a.ellipsis { position: relative !important; z-index: 1 !important; }";
     if (globalSiteCss) styleContent += "\n" + globalSiteCss;
@@ -4038,6 +4045,7 @@ try {
                 || changedSettingKeys.includes('supportSingleChar');
 
             applyDataSettings(settingsPatch);
+            if (settingsPatch.showFullTitles === false) clearFullTitleMarkers();
             if (editionKeywordsChanged) replaceBookCache(currentBookList);
             updateQuickHidePanel();
             updateManagedStyleSheet();

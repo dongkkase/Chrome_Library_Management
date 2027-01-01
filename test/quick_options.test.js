@@ -35,7 +35,7 @@ function createHarness(initial = {}, overrides = {}) {
         getAttribute(name) { return this.attributes[name] ?? null; }
         addEventListener(type, callback) { this.listeners[type] = callback; }
     }
-    for (const id of ['galleryColumns', 'tileColumns', 'quickButtonVisibilityControls', 'quickButtonSettingsStatus', 'showListQuickBtnCheckbox', 'showListQuickBtnHoverCheckbox', 'quickButtonsCompactCheckbox', 'quickButtonsMiniCheckbox', 'quickMiniSettingsPanel']) {
+    for (const id of ['galleryColumns', 'tileColumns', 'showFullTitlesCheckbox', 'quickButtonVisibilityControls', 'quickButtonSettingsStatus', 'showListQuickBtnCheckbox', 'showListQuickBtnHoverCheckbox', 'quickButtonsCompactCheckbox', 'quickButtonsMiniCheckbox', 'quickMiniSettingsPanel']) {
         const element = new Element();
         element.id = id;
     }
@@ -96,6 +96,7 @@ function createHarness(initial = {}, overrides = {}) {
     return {
         elements, stored, writes, emit, slideCalls,
         initializeColumns: () => context.initializeBoardColumnSettings(),
+        initializeFullTitles: () => context.initializeFullTitleSetting(),
         initialize: () => context.initializeQuickButtonSettings(),
         failWrite: () => { failNextWrite = true; },
         change(id, value) {
@@ -106,6 +107,35 @@ function createHarness(initial = {}, overrides = {}) {
         }
     };
 }
+
+test('사이트 제목 전체 표시는 기본으로 켜지고 저장값과 다른 창의 변경, 설정 삭제를 반영한다', async () => {
+    const harness = createHarness();
+    await harness.initializeFullTitles();
+    assert.equal(harness.elements.showFullTitlesCheckbox.checked, true);
+    await harness.change('showFullTitlesCheckbox', false);
+    assert.deepEqual(harness.writes, [{ showFullTitles: false }]);
+    const reopened = createHarness(harness.stored);
+    await reopened.initializeFullTitles();
+    const checkbox = reopened.elements.showFullTitlesCheckbox;
+    assert.equal(checkbox.checked, false);
+    reopened.emit({ showFullTitles: {} });
+    assert.equal(checkbox.checked, true);
+    reopened.emit({ showFullTitles: { newValue: false } });
+    assert.equal(checkbox.checked, false);
+    await reopened.change('showFullTitlesCheckbox', true);
+    assert.equal(reopened.stored.showFullTitles, true);
+});
+
+test('사이트 제목 전체 표시 설정을 저장하지 못하면 이전 값으로 되돌린다', async () => {
+    const errors = [];
+    const harness = createHarness({ showFullTitles: false }, { showInfoToast: message => errors.push(message) });
+    await harness.initializeFullTitles();
+    harness.failWrite();
+    await harness.change('showFullTitlesCheckbox', true);
+    assert.equal(harness.elements.showFullTitlesCheckbox.checked, false);
+    assert.equal(harness.elements.showFullTitlesCheckbox.disabled, false);
+    assert.match(errors[0], /저장하지 못했습니다/);
+});
 
 test('갤러리와 타일은 한 줄에 표시할 게시물 수를 따로 저장하고 저장 실패와 설정 삭제를 반영한다', async () => {
     const errors = [];

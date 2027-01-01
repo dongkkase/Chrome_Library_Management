@@ -85,6 +85,7 @@ test('퀵 버튼 표시 설정과 아이콘 모드는 실제 DOM에서도 동작
             ${extractFunction(contentSource, 'isBookMatchingEnabled')}
             ${extractFunction(contentSource, 'rememberMatchingState')}
             ${extractFunction(contentSource, 'rememberMatchingTitleState')}
+            ${extractFunction(contentSource, 'clearFullTitleMarkers')}
             ${extractFunction(contentSource, 'clearBookMatching')}
             ${extractFunction(contentSource, 'setBookMatchingEnabled')}
             ${extractFunction(contentSource, 'createRegistrationCategoryControl')}
